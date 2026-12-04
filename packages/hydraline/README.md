@@ -18,7 +18,7 @@ images with `alt`, links, tables, sections, ordered/unordered lists, and island
 placeholders - all typed, all safe, all crawlable.
 
 [![pub](https://img.shields.io/pub/v/hydraline)](https://pub.dev/packages/hydraline)
-[![tests](https://img.shields.io/badge/tests-229%20passed-brightgreen)](#)
+[![license](https://img.shields.io/badge/license-MIT-blue)](https://github.com/MADEVAL/HydraLine/blob/main/LICENSE)
 
 ## Why
 
@@ -37,17 +37,24 @@ and the SSG compiler consume. One model, two delivery paths, same bytes.
   pipelines. The `hydraline_server` and `hydraline_flutter` packages build on
   this core, adding SSR/streaming (server) and widgets/SSG/islands (Flutter).
 
+## Scope
+
+Use `hydraline` when you need the document model, serializer, SEO artifacts or
+audit logic on a plain Dart VM. Pair it with `hydraline_server` for streaming
+SSR or `hydraline_flutter` for widgets and SSG. It is not a widget library and
+does not serve HTTP by itself.
+
 ## What's inside
 
 | Module | Description |
 |---|---|
 | `DocumentNode` | Sealed immutable tree: `HeadingNode`, `ParagraphNode`, `ImageNode`, `AnchorNode`, `SectionNode` (`<main>`/`<nav>`/`<article>`), `ListNode` (`<ol>`/`<ul>` + `ListItemNode`), `TableNode`, `DetailsNode`, `BlockquoteNode`, `PreNode`, `CodeNode`, `TimeNode`, `IslandPlaceholderNode`, `HtmxIslandNode`, `VanillaIslandNode`, `JsonLdNode` |
 | `HtmlSerializer` | Single-pass deterministic HTML serializer - buffered, streaming, and fragment modes. O(nodes + text), 10k paragraphs in 29 ms |
-| `SafeUrl` | Type-safe URL - no public constructor, scheme allowlist blocks `javascript:`/`data:` at construction. A node can never hold an unchecked URL |
-| `sanitizeHtml()` | Baseline HTML sanitizer: strips `<script>` and `on*` event handlers |
+| `SafeUrl` | Sealed, no public constructor, scheme allowlist blocks `javascript:`/`data:` at construction. A node can never hold an unchecked URL |
+| `sanitizeHtml()` | Baseline filter: removes script/iframe/object/embed, `on*` handlers, and `javascript:`/`data:text/html` URLs. Not a full sanitizer |
 | `UnsafeHtmlNode` / `.trusted()` | Opt-in raw HTML escape hatch. `.trusted()` explicitly signals reviewed content |
 | `escapeHtmlText` / `escapeHtmlAttribute` | Context-aware escaping - text vs attribute, never confused. Backed by a 1e6-input XSS fuzz suite |
-| `SeoMeta` / `buildHead()` | Deterministic `<head>`: title, description, canonical, viewpoint, robots, full Open Graph (with image dimensions), Twitter Card, hreflang alternates, extra meta/link |
+| `SeoMeta` / `buildHead()` / `buildDocument()` | Deterministic `<head>`: title, description, canonical, viewport, robots, full Open Graph (with image dimensions), Twitter Card, hreflang alternates, extra meta/link. `buildDocument()` also sets `<html lang>` |
 | `JsonLd` | Type-safe JSON-LD builders: `Article`, `Product` (+Offer/price), `BreadcrumbList`, `WebPage`, `Organization`, `FAQPage`, `Event`, `Recipe`, `Review` + `raw()` escape hatch |
 | `Sitemap` | `sitemap.xml` with auto-split at 50k URLs / 50 MB, hreflang per URL, `changefreq`, `priority`, `lastmod` (UTC) |
 | `Robots` | `robots.txt` with programmable rules, line-break validation |
@@ -56,7 +63,7 @@ and the SSG compiler consume. One model, two delivery paths, same bytes.
 | `SsgCollector` | Widget-to-node registration with nested sectioning (`beginSection`, `beginList`) |
 | `islandRuntime()` | One-liner for runtime script injection: engine config + dispatcher + custom element. Optional SRI (`integrity`/`crossorigin`) |
 | `SeoValidator` / `Audit` | SEO validator: title/description length, alt text, duplicate canonicals, hreflang, unsafe HTML. Audit CLI: `dart run hydraline:audit` |
-| `Csp` | Recommended Content-Security-Policy: `script-src 'self' 'wasm-unsafe-eval'` |
+| `Csp` | Recommended CSP: `script-src 'self' 'wasm-unsafe-eval'` plus `style-src 'self' 'unsafe-inline'` for Declarative Shadow DOM styles |
 | `vanillaIslandsJs` | Level-1 vanilla islands bundle (≤ 8 KB) - accordion, tabs, carousel, theme, copy-button, lazy-image with hardened null guards |
 | `htmxGlueJs` | HTMX bootstrap glue - loads self-hosted HTMX runtime on demand |
 | `web/vanilla-islands.js` | Browser-consumable mirror, byte-identical to the Dart constant (locked by test) |
@@ -116,14 +123,15 @@ dart run hydraline:audit dist/index.html       # what a crawler sees
 - **Security**: sealed `SafeUrl` allowlist, context-aware escaping, baseline HTML sanitizer
 - **Precommit-gated**: analyze (`--fatal-infos`), format:check, boundaries (I1), coverage
 
-Runnable example: [`example/main.dart`](example/main.dart).
+Runnable example:
+[`example/main.dart`](https://github.com/MADEVAL/HydraLine/blob/main/packages/hydraline/example/main.dart).
 
 ## Documentation
 
-- [Document Model](../../docs/document-model.md) - full node hierarchy
-- [Configuration](../../docs/configuration.md) - route manifest, sitemap, SEO
-- [Security](../../docs/security.md) - SafeUrl, escaping, CSP, sanitizer, SRI
-- [Getting Started](../../docs/getting-started.md)
+- [Document Model](https://github.com/MADEVAL/HydraLine/blob/main/docs/document-model.md) - full node hierarchy
+- [Configuration](https://github.com/MADEVAL/HydraLine/blob/main/docs/configuration.md) - route manifest, sitemap, SEO
+- [Security](https://github.com/MADEVAL/HydraLine/blob/main/docs/security.md) - SafeUrl, escaping, CSP, sanitizer, SRI
+- [Getting Started](https://github.com/MADEVAL/HydraLine/blob/main/docs/getting-started.md)
 
 ## License
 

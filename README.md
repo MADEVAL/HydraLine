@@ -1,13 +1,8 @@
 <div align="center">
 
-```
-    __  __          __           __    _          
-   / / / /_  ______/ /________ _/ /   (_)___  ___ 
-  / /_/ / / / / __  / ___/ __ `/ /   / / __ \/ _ \
- / __  / /_/ / /_/ / /  / /_/ / /___/ / / / /  __/
-/_/ /_/\__, /\__,_/_/   \__,_/_____/_/_/ /_/\___/ 
-      /____/                                      
-```
+<a href="https://github.com/MADEVAL/HydraLine">
+  <img src="docs/og-image.png" alt="Hydraline: real, crawlable HTML for Flutter Web" width="100%">
+</a>
 
 **Real, crawlable HTML for Flutter Web. No rewrite. One route at a time.**
 
@@ -34,7 +29,7 @@ on top. No new framework. No rewrite. **Works with ANY existing Flutter Web app
 
 | Approach | Crawlable? | No Cloaking? | Islands? |
 |---|---|---|---|
-| **Hydraline** | Real HTML in `view-source` | Builders can't see `User-Agent` | L0/L1/L2 per route |
+| **Hydraline** | Real HTML in `view-source` | UA ignored by contract, byte-identity tested | L0/L1/L2 per route |
 | Runtime `<meta>` injectors | No - JS-only, `view-source` is empty | Yes, but tags don't survive | No |
 | UA-sniff prerender | Yes | **No** - different content per UA (risk) | No |
 | Next.js / Nuxt (rewrite) | Yes | Yes | Needed, but **new framework** |
@@ -52,7 +47,7 @@ on top. No new framework. No rewrite. **Works with ANY existing Flutter Web app
   branch on `User-Agent`; the audit CLI and invariant tests prove bot and user
   bodies are byte-identical for compliant builders.
 - **Zero layout shift.** Islands reserve exact pixel dimensions with Declarative
-  Shadow DOM - CLS ≈ 0. Verified by CI test in real Chrome.
+  Shadow DOM - CLS < 0.01, verified by the real-engine e2e suite in Chrome.
 - **Safe by construction.** `SafeUrl` rejects `javascript:`/`data:` at type
   level; context-aware escaping (text vs attribute); inline event handlers get
   auto-stripped by `sanitizeHtml()`. SRI (`integrity`/`crossorigin`) on runtime
@@ -64,7 +59,24 @@ on top. No new framework. No rewrite. **Works with ANY existing Flutter Web app
   shelf/Dart Frog server or compiles to a static `dist/` for any hosting.
 - **Proven.** 500+ unit/widget tests, 26 Playwright e2e tests in real Chrome
   (including genuine Flutter engine hydration), server-level SSR invariants,
-  and a CI-ready SEO audit.
+  and a one-command SEO audit.
+
+## Who It Is For
+
+- Flutter Web products whose public pages must rank and preview correctly:
+  product pages, docs, blogs, landings, pricing, changelogs.
+- Teams that want SSR or SSG without moving the app to Next.js, Nuxt or Astro.
+- Existing canvas apps where dashboards can stay canvas, while marketing and
+  content routes get real semantic HTML.
+- Projects that need interactive zones but do not want to pay the Flutter
+  engine cost on every page.
+
+## When Not To Use
+
+- A brand-new non-Flutter web app: a native web framework is the better fit.
+- A Flutter app with no public content pages: runtime canvas is already enough.
+- A team looking for a CMS, design system or full-stack framework: Hydraline is
+  an SEO and island runtime layer, not an application framework.
 
 ## Install
 
@@ -83,12 +95,16 @@ dart pub add hydraline_server       # for SSR / HTMX
 flutter pub add hydraline_flutter   # for widgets / SSG / islands
 ```
 
-`hydraline_flutter` re-exports the entire `hydraline` core - one import, full API:
+`hydraline_flutter` re-exports the web-safe `hydraline` core. Build-time SSG
+and the audit CLI stay in separate libraries so the widget package remains
+web-compatible:
 
 ```dart
-import 'package:hydraline_flutter/hydraline_flutter.dart'; // everything
+import 'package:hydraline_flutter/hydraline_flutter.dart'; // widgets + web-safe core
 import 'package:hydraline/hydraline.dart';                  // core only
 import 'package:hydraline_server/hydraline_server.dart';    // server
+import 'package:hydraline_flutter/build.dart';              // SSG runner + CLI
+import 'package:hydraline/audit_cli.dart';                  // audit CLI
 ```
 
 ## Quick Start
@@ -178,6 +194,16 @@ boundary as JSON in `data-state`. One Flutter engine instance hosts N islands in
 N views via the multi-view API. Pages without islands never load the engine -
 that's the zero-overhead guarantee. Deep dive: [Architecture](docs/architecture.md).
 
+## Adoption Path
+
+1. Pick one public route. Keep the existing app shell for everything else.
+2. Render that route as `document` or `hybrid` with a `DocumentNode` builder or
+   `Seo.*` widgets.
+3. Add islands only where interaction is worth the engine cost, then repeat for
+   the next route.
+
+No migration project, no router swap, no rewrite of the canvas app.
+
 ## Packages
 
 | Package | [pub.dev](https://pub.dev) | Purpose |
@@ -186,7 +212,7 @@ that's the zero-overhead guarantee. Deep dive: [Architecture](docs/architecture.
 | `hydraline_server` | [![pub](https://img.shields.io/pub/v/hydraline_server)](https://pub.dev/packages/hydraline_server) | Pure-Dart server: shelf/Dart Frog middleware, streaming SSR, bot-aware delivery, caching + ETag/304, HTMX helpers |
 | `hydraline_flutter` | [![pub](https://img.shields.io/pub/v/hydraline_flutter)](https://pub.dev/packages/hydraline_flutter) | Flutter: `Seo.*` widgets, `Island`, `HydraApp`, `IslandHost`, SSG runner + CLI, L2 web runtime (Custom Element, dispatcher, SW) |
 
-Package READMEs: [`hydraline`](packages/hydraline/) · [`hydraline_server`](packages/hydraline_server/) · [`hydraline_flutter`](packages/hydraline_flutter/)
+Package READMEs: [`hydraline`](packages/hydraline/README.md) · [`hydraline_server`](packages/hydraline_server/README.md) · [`hydraline_flutter`](packages/hydraline_flutter/README.md)
 
 ## Requirements
 
@@ -194,6 +220,8 @@ Dart ≥ 3.9 · Flutter ≥ 3.35 (only for `hydraline_flutter`) · MIT licensed.
 
 ## Community
 
+- **Found it useful?** [Star the repo](https://github.com/MADEVAL/HydraLine) or
+  share it with a Flutter Web team.
 - **Contribute** - [Contributing Guide](CONTRIBUTING.md)
 - **Bug?** - [bug report](.github/ISSUE_TEMPLATE/bug_report.md)
 - **Idea?** - [feature request](.github/ISSUE_TEMPLATE/feature_request.md)

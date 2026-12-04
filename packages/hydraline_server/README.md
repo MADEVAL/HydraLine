@@ -14,11 +14,12 @@
 shelf and Dart Frog.** No Flutter dependency. Works on any Dart server.
 
 Turn a `DocumentNode` tree into an HTTP response: real HTML in `view-source`
-for crawlers, chunked streaming for humans, byte-identical bodies (anti-cloaking
-by architecture). Add SEO to one route, keep the rest on your existing server.
+for crawlers, chunked streaming for humans, byte-identical bodies for compliant
+builders (verified anti-cloaking contract). Add SEO to one route, keep the rest
+on your existing server.
 
 [![pub](https://img.shields.io/pub/v/hydraline_server)](https://pub.dev/packages/hydraline_server)
-[![tests](https://img.shields.io/badge/tests-107%20passed-brightgreen)](#)
+[![license](https://img.shields.io/badge/license-MIT-blue)](https://github.com/MADEVAL/HydraLine/blob/main/LICENSE)
 
 ## Why
 
@@ -29,8 +30,9 @@ shelf/Dart Frog handler, with real HTTP semantics.
 - **Anti-cloaking, verified.** Builders receive the request but must not
   branch on `User-Agent`; invariant tests prove bots and humans get
   byte-identical HTML bodies for compliant builders.
-- **ETag, 304, cache-control.** Deterministic FNV-1a hash over rendered HTML,
-  `If-None-Match` revalidation, configurable TTL, cache-key query normalisation.
+- **ETag, 304, cache-control.** Deterministic FNV-1a weak ETag over rendered
+  HTML, `If-None-Match` revalidation, configurable TTL, header-aware cache keys
+  and query normalisation.
 - **Bot-aware transport.** Without a cache, buffered (Content-Length) for
   crawlers and chunked streaming for humans. With a cache, both get the cached
   buffered response. HEAD semantics, redirects (301/302/303/307/308/410),
@@ -40,12 +42,19 @@ shelf/Dart Frog handler, with real HTTP semantics.
 - **Zero Flutter dependency.** Works on any Dart server, not just behind a
   Flutter Web app. Use it for API doc sites, landing pages, micro-frontends.
 
+## Scope
+
+Use this package when an existing Dart `shelf` or Dart Frog server should render
+`DocumentNode` pages with HTTP semantics. It is not a reverse proxy, CDN layer or
+static-site generator; use `hydraline_flutter/build.dart` for SSG.
+
 ## What's inside
 
 | Module | Description |
 |---|---|
 | `hydralineMiddleware()` | Route-matching shelf middleware - `document` / `hybrid` / `app` modes, builder dispatch, redirect handling |
-| `HydralineConfig` | Configuration: manifest, builders, cache, TTL, bot UA pattern |
+| `HydralineConfig` | Configuration: manifest, builders, cache, TTL, `publicCache`, `cacheKeyBuilder`, bot UA pattern |
+| `hydralineCacheKey()` | The default cache key (path + query + header fingerprint), for targeted invalidation |
 | `DocumentBuilder` | Builder typedef - receives `Request` + matched `RouteEntry` as `data`; must not branch on `User-Agent` |
 | `ResponseDelivery` | Buffered (bots) and chunked streaming (users) from a `DocumentNode` tree |
 | `HydralineCache` | Pluggable cache interface + `InMemoryCache` with configurable `maxSize` and `maxEntryBytes` byte cap |
@@ -59,9 +68,10 @@ shelf/Dart Frog handler, with real HTTP semantics.
 ## Automatic behaviours
 
 - **HEAD handling** - same status + headers as GET, empty body
-- **ETag / 304** - deterministic 64-bit FNV-1a hash over the rendered HTML, `If-None-Match` revalidation (RFC 9110)
+- **ETag / 304** - deterministic 64-bit weak `ETag` (`W/"..."`, safe behind a gzip proxy), `If-None-Match` revalidation (RFC 9110), no `content-length` on 304
 - **Cache-Control / Vary** - `private, max-age` from TTL (opt into `public` with `publicCache: true`), `Vary` lists the request headers the builder can read plus `Accept-Encoding`
 - **X-Robots-Tag** - `noindex` for `app` routes, `nofollow` from route metadata
+- **Cache isolation** - path + query + header fingerprint; `Cookie` and `Accept-Language` variants never share an entry
 - **Cache-key normalisation** - `?a=1&b=2` and `?b=2&a=1` share one entry
 - **Bot-aware transport** - without a cache: buffered for a bot UA, chunked for humans; with a cache both use the cached buffered body
 - **Anti-cloaking** - builders must not branch on `User-Agent`; byte-identical bodies are verified by invariant tests
@@ -111,8 +121,9 @@ Future<void> main() async {
 ```bash
 curl -N http://localhost:8080/              # chunked streaming (humans)
 curl -A Googlebot http://localhost:8080/    # buffered (bots) - same bytes
-curl -I http://localhost:8080/              # HEAD → 200, etag, content-type
-curl -H "If-None-Match: \"...\"" ...       # 304 Not Modified
+curl -I http://localhost:8080/              # HEAD -> 200, etag, content-type
+ETAG=$(curl -sI http://localhost:8080/ | awk '/^etag:/ {print $2}' | tr -d '\r')
+curl -H "If-None-Match: $ETAG" -i http://localhost:8080/  # 304 Not Modified
 ```
 
 ## Proven
@@ -122,16 +133,17 @@ curl -H "If-None-Match: \"...\"" ...       # 304 Not Modified
 - **Cache-key normalisation**: query-parameter ordering doesn't fragment the cache
 - **HEAD semantics**: same status and headers as GET, empty body
 
-Runnable example: [`example/main.dart`](example/main.dart) - SSR, streaming,
-bot-aware delivery, caching and HTMX endpoint in one file.
+Runnable example:
+[`example/main.dart`](https://github.com/MADEVAL/HydraLine/blob/main/packages/hydraline_server/example/main.dart)
+- SSR, streaming, bot-aware delivery, caching and HTMX endpoint in one file.
 
 ## Documentation
 
-- [Server Guide](../../docs/server.md) - full setup, streaming, HTMX, caching
-- [Configuration](../../docs/configuration.md) - route manifest, SEO
-- [Architecture](../../docs/architecture.md) - SSR flow, bot-aware delivery
-- [Security](../../docs/security.md) - cloaking prevention, CSP, header injection
-- [Getting Started](../../docs/getting-started.md)
+- [Server Guide](https://github.com/MADEVAL/HydraLine/blob/main/docs/server.md) - full setup, streaming, HTMX, caching
+- [Configuration](https://github.com/MADEVAL/HydraLine/blob/main/docs/configuration.md) - route manifest, SEO
+- [Architecture](https://github.com/MADEVAL/HydraLine/blob/main/docs/architecture.md) - SSR flow, bot-aware delivery
+- [Security](https://github.com/MADEVAL/HydraLine/blob/main/docs/security.md) - cloaking prevention, CSP, header injection
+- [Getting Started](https://github.com/MADEVAL/HydraLine/blob/main/docs/getting-started.md)
 
 ## License
 

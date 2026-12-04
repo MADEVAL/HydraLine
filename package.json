@@ -1,0 +1,11 @@
+{
+  "name": "hydraline-workspace",
+  "private": true,
+  "description": "Repository tooling for the Hydraline monorepo.",
+  "scripts": {
+    "og-image": "node tools/og/generate.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.61.1"
+  }
+}

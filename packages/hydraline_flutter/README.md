@@ -11,17 +11,17 @@
 > (widgets, you are here)
 
 **Flutter package - Seo.* widgets, Island, IslandHost, SSG runner,
-and the L2 web runtime.** Re-exports the whole `hydraline` core: one import gives
-you the full API.
+and the L2 web runtime.** Re-exports the web-safe `hydraline` core; SSG lives in
+the separate `build.dart` library so the widget package stays web-compatible.
 
 Add SEO to any existing Flutter Web app without touching your `main()` or
 `MaterialApp`. `Seo.*` widgets render visually AND register semantic HTML.
 Islands hydrate on scroll, click, idle - engine loads only when triggered.
 
 [![pub](https://img.shields.io/pub/v/hydraline_flutter)](https://pub.dev/packages/hydraline_flutter)
-[![tests](https://img.shields.io/badge/tests-140%20passed-brightgreen)](#)
 [![e2e](https://img.shields.io/badge/e2e-Chrome%2026%20passed-brightgreen)](#)
-[![CLS](https://img.shields.io/badge/CLS-≈%200-blue)](#)
+[![CLS](https://img.shields.io/badge/CLS-%3C%200.01-blue)](#)
+[![license](https://img.shields.io/badge/license-MIT-blue)](https://github.com/MADEVAL/HydraLine/blob/main/LICENSE)
 
 ## Why
 
@@ -42,11 +42,18 @@ This package adds that without touching `main()` or `MaterialApp`.
 - **SSG runner.** `dart run hydraline_flutter:build` - routes to static HTML +
   sitemap + robots + runtime JS in one command. Pure-Dart build surface for
   your own `bin/build.dart`.
-- **Proven in real Chrome.** 26 Playwright e2e tests for the runtime JS, 5
-  real-engine tests (CanvasKit boot, IslandHost mounting, semantics-tree
-  interaction), service worker caching, Edge channel.
+- **Proven in real Chrome.** 21 Playwright runtime tests and 5 real-engine
+  tests: CanvasKit boot, IslandHost mounting, semantics-tree interaction,
+  service worker caching and CLS.
 - **A11y.** Accessibility tree driven through the Flutter engine semantics
   placeholder, auto-activated for screen readers and test assertions.
+
+## Scope
+
+Use this package when an existing Flutter Web app needs semantic content,
+islands or a static build. It does not replace `MaterialApp` or routing, and it
+does not turn arbitrary widgets into HTML; use `Seo.*` on the routes that need
+crawlable markup. SSG is available through `package:hydraline_flutter/build.dart`.
 
 ## What's inside
 
@@ -57,25 +64,25 @@ This package adds that without touching `main()` or `MaterialApp`.
 | `HydraApp` / `HydraScope` | InheritedWidget for `SsgCollector` access - widgets self-register during SSG extraction |
 | `IslandMultiViewApp` / `IslandHost` | Multi-view runtime: one Flutter engine, one `FlutterView` per island. Deferred island factories (`loadLibrary()`) |
 | `IslandViewRegistry` | View → island binding registry, populated from `addView()` `initialData` |
-| `SsgRunner` / `runSsgCli()` | Build-time SSG: routes → HTML + sitemap + robots + runtime JS → `dist/` |
+| `SsgRunner` / `runSsgCli()` | Build-time SSG: routes -> HTML + sitemap + robots + runtime JS -> `dist/`. Import from `build.dart` |
 | `dart run hydraline_flutter:build` | CLI for metadata-only shells; use `runSsgCli` from your own `bin/build.dart` for full pages |
 | `package:hydraline_flutter/build.dart` | Pure-Dart build surface - safe for VM executables |
-| `RouteAdapter` / `GoRouterAdapter` / `Navigator2Adapter` | Router integration: `navigateToForExtraction()` drives `go_router.go()` per route; `Navigator2Adapter` records the current route for widget extraction |
-| `SsgSandbox` | Build-time stub ancestors (`MediaQuery`, `Directionality`) for headless extraction |
+| `RouteAdapter` / `GoRouterAdapter` / `Navigator2Adapter` | Router integration for widget extraction: `navigateToForExtraction()` drives `go_router.go()` per route; `Navigator2Adapter` records the current route |
+| `SsgSandbox` | Build-time stubs (`MediaQuery`, `Directionality`, `Localizations`, `DefaultTextStyle`) for headless extraction |
 | `SsgDevTools` | Island diagnostics: props size warnings, anti-CLS checks |
 | `SsgDomDiff` | SSG-HTML vs hydrated DOM text-node divergence comparator |
 | Web runtime (L2) | Pretty, branded JS kept byte-identical to `web/*.js` (locked by test): |
 | | `<hydraline-island>` - Custom Element with Declarative Shadow DOM, `data-size` anti-CLS sizing, `ResizeObserver` for multi-view constraints |
 | | `hydraline-dispatcher.js` - directive wiring (IntersectionObserver, idle callback, matchMedia), engine loading (once, on first trigger), `addView()` per island, `dehydrate()`, bootstrap rejection parking |
 | | `hydraline-virtual-views.js` - tall-island segment observer: `segment-enter` / `segment-leave` events |
-| | `service-worker.js` - stale-while-revalidate for warm visits, old-cache purge on `activate` |
+| | `service-worker.js` - stale-while-revalidate for warm visits, purges only old `hydraline-*` caches on `activate`, registered by the SSG output when Flutter islands are present |
 
 ## Zero-overhead guarantee
 
 Pages without Flutter islands **never load the engine**. The L2 runtime
 (CanvasKit, `main.dart.js`, `canvaskit/*`) is fetched only when an island
-actually triggers. Document pages request zero engine bytes. Verified by
-CI test in real Chrome.
+actually triggers. Document pages request zero engine bytes. Verified by the
+real-engine e2e suite in Chrome.
 
 ## Quick start
 
@@ -89,7 +96,7 @@ class ProductPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => HydraApp(
     child: Column(children: [
-      Seo.head(const SeoMeta(
+      Seo.head(SeoMeta(
         title: 'Espresso Machine',
         description: 'Compact 15-bar espresso machine.',
         openGraph: OpenGraph(
@@ -135,19 +142,20 @@ dart run hydraline_flutter:build hydraline.routes.yaml dist
 - **26 Playwright e2e tests** in real Chrome: all hydration directives, vanilla islands (accordion/tabs/carousel/theme/lazy/copy), failure paths, re-wire guard, dehydrate
 - **5 real-engine e2e tests** (`melos run e2e:engine`): `flutter build web` + SSG overlay → Chrome verifies genuine CanvasKit boot, `IslandHost` mounting, calculator interaction via semantics tree, service worker caching, CLS < 0.01
 - **Multi-view runtime**: one engine, N islands, N `FlutterView`s - each receives `{ islandId, state }` as `initialData`
-- **Edge channel** tested alongside Chrome in Playwright
+- **Edge project** available in Playwright (`npx playwright test --project=edge`); the default suite runs Chrome
 
-Runnable example: [`example/lib/main.dart`](example/lib/main.dart) - a product
-page with `Seo.*` widgets, `Seo.section`/`Seo.list`, L1/L2 islands, and
-an `IslandHost` entry-point.
+Runnable example:
+[`example/lib/main.dart`](https://github.com/MADEVAL/HydraLine/blob/main/packages/hydraline_flutter/example/lib/main.dart)
+- a product page with `Seo.*` widgets, `Seo.section`/`Seo.list`, L1/L2 islands,
+and an `IslandHost` entry-point.
 
 ## Documentation
 
-- [Flutter Widgets Guide](../../docs/flutter-widgets.md)
-- [Architecture](../../docs/architecture.md) - islands, SSG pipeline, client runtime
-- [Configuration](../../docs/configuration.md) - route manifest, island manifest
-- [Security](../../docs/security.md) - SRI, sanitizer, CSP
-- [Getting Started](../../docs/getting-started.md)
+- [Flutter Widgets Guide](https://github.com/MADEVAL/HydraLine/blob/main/docs/flutter-widgets.md)
+- [Architecture](https://github.com/MADEVAL/HydraLine/blob/main/docs/architecture.md) - islands, SSG pipeline, client runtime
+- [Configuration](https://github.com/MADEVAL/HydraLine/blob/main/docs/configuration.md) - route manifest, island manifest
+- [Security](https://github.com/MADEVAL/HydraLine/blob/main/docs/security.md) - SRI, sanitizer, CSP
+- [Getting Started](https://github.com/MADEVAL/HydraLine/blob/main/docs/getting-started.md)
 
 ## License
 

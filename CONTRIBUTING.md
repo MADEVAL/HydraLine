@@ -55,6 +55,18 @@ Scopes: `core`, `server`, `flutter`, `web`, `ci`, `docs`
 - Use English for all code, comments, and documentation
 - Keep builders deterministic - no `DateTime.now()` / random values at render time
 
+## Social preview / OG image
+
+The README hero and GitHub social preview are rendered from HTML:
+
+```bash
+npm install
+npm run og-image
+```
+
+Output: `docs/og-image.png`. Source: `tools/og/og.html`, generator:
+`tools/og/generate.mjs`. See [tools/og/README.md](tools/og/README.md).
+
 ## Security issues
 
 Never report vulnerabilities in public issues - see the

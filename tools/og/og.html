@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Hydraline OG image</title>
+    <style>
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        width: 1280px;
+        height: 640px;
+        overflow: hidden;
+        color: #f3f8fb;
+        background:
+          radial-gradient(circle at 78% 10%, rgba(38, 208, 160, .20), transparent 38%),
+          radial-gradient(circle at 8% 88%, rgba(74, 168, 255, .18), transparent 36%),
+          linear-gradient(135deg, #071018 0%, #0b1622 54%, #071018 100%);
+        font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI",
+          Roboto, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
+        position: relative;
+      }
+      .grid {
+        position: absolute;
+        inset: 0;
+        background-image:
+          linear-gradient(rgba(255, 255, 255, .035) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(255, 255, 255, .035) 1px, transparent 1px);
+        background-size: 48px 48px;
+        mask-image: radial-gradient(ellipse at center, #000 18%, transparent 76%);
+      }
+      .glow {
+        position: absolute;
+        border-radius: 50%;
+        filter: blur(100px);
+        opacity: .34;
+      }
+      .glow.teal { right: -90px; top: -170px; width: 460px; height: 460px; background: #26d0a0; }
+      .glow.blue { left: -150px; bottom: -200px; width: 480px; height: 480px; background: #4aa8ff; opacity: .24; }
+
+      .layout {
+        position: relative;
+        z-index: 2;
+        height: 100%;
+        display: grid;
+        grid-template-columns: 560px 1fr;
+        gap: 42px;
+        align-items: center;
+        padding: 52px 54px 48px 64px;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 13px;
+        margin-bottom: 28px;
+      }
+      .mark {
+        width: 46px;
+        height: 46px;
+        border-radius: 13px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(145deg, #31e5b0, #129d78);
+        box-shadow: 0 10px 30px rgba(38, 208, 160, .30), inset 0 1px 0 rgba(255, 255, 255, .35);
+      }
+      .mark svg { width: 27px; height: 27px; }
+      .brand-name {
+        font-size: 15px;
+        font-weight: 800;
+        letter-spacing: .18em;
+        text-transform: uppercase;
+        color: #8fe2c7;
+      }
+      .brand-sub {
+        margin-top: 2px;
+        font-size: 12px;
+        letter-spacing: .04em;
+        color: #71879a;
+      }
+
+      h1 {
+        margin: 0 0 20px;
+        font-size: 60px;
+        line-height: 1.02;
+        letter-spacing: -2.1px;
+        font-weight: 800;
+        max-width: 530px;
+      }
+      h1 .accent {
+        background: linear-gradient(100deg, #7ff0cd 0%, #4fd2ff 100%);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+      }
+      .tagline {
+        margin: 0 0 25px;
+        max-width: 505px;
+        font-size: 20px;
+        line-height: 1.45;
+        color: #b6c6d4;
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 9px;
+        margin-bottom: 32px;
+        max-width: 500px;
+      }
+      .chip {
+        padding: 7px 12px;
+        border-radius: 999px;
+        font-size: 13px;
+        font-weight: 650;
+        color: #c9f7e9;
+        background: rgba(38, 208, 160, .12);
+        border: 1px solid rgba(38, 208, 160, .34);
+      }
+      .chip.blue {
+        color: #d5eeff;
+        background: rgba(74, 168, 255, .12);
+        border-color: rgba(74, 168, 255, .36);
+      }
+      .chip.gold {
+        color: #ffe8b0;
+        background: rgba(244, 201, 93, .10);
+        border-color: rgba(244, 201, 93, .30);
+      }
+      .footer {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        font-size: 13px;
+        color: #71879a;
+      }
+      .footer strong { color: #cfe0ec; font-weight: 650; }
+      .dot { width: 4px; height: 4px; border-radius: 50%; background: #40566a; }
+
+      .shot-wrap { position: relative; height: 100%; display: flex; align-items: center; justify-content: center; }
+      .shot-glow {
+        position: absolute;
+        width: 470px;
+        height: 370px;
+        border-radius: 50%;
+        background: rgba(38, 208, 160, .19);
+        filter: blur(70px);
+      }
+      .browser {
+        position: relative;
+        width: 100%;
+        max-width: 610px;
+        border-radius: 15px;
+        overflow: hidden;
+        background: #09131d;
+        border: 1px solid rgba(255, 255, 255, .12);
+        box-shadow:
+          0 44px 90px rgba(0, 0, 0, .58),
+          0 0 0 1px rgba(0, 0, 0, .35),
+          inset 0 1px 0 rgba(255, 255, 255, .08);
+        transform: perspective(1500px) rotateY(-4deg) rotateX(1.5deg);
+      }
+      .bar {
+        height: 38px;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        padding: 0 13px;
+        background: #0c1925;
+        border-bottom: 1px solid rgba(255, 255, 255, .07);
+      }
+      .dot-r, .dot-y, .dot-g { width: 9px; height: 9px; border-radius: 50%; }
+      .dot-r { background: #ff5f57; }
+      .dot-y { background: #febc2e; }
+      .dot-g { background: #28c840; }
+      .address {
+        flex: 1;
+        height: 20px;
+        margin-left: 9px;
+        padding: 0 10px;
+        border-radius: 6px;
+        display: flex;
+        align-items: center;
+        font-size: 10px;
+        color: #7f95a7;
+        background: rgba(255, 255, 255, .055);
+      }
+      .code {
+        margin: 0;
+        padding: 22px 24px 24px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12.5px;
+        line-height: 1.72;
+        color: #a9bdcc;
+        white-space: pre;
+      }
+      .code .tag { color: #7ff0cd; }
+      .code .attr { color: #7fc6ff; }
+      .code .str { color: #f4d07a; }
+      .code .muted { color: #5f7688; }
+      .code .island { color: #ff9ecb; }
+
+      .badge {
+        position: absolute;
+        right: -13px;
+        bottom: 39px;
+        padding: 10px 15px;
+        border-radius: 11px;
+        font-size: 12.5px;
+        font-weight: 700;
+        color: #06120e;
+        background: linear-gradient(140deg, #8ff5d5, #26d0a0);
+        box-shadow: 0 16px 34px rgba(0, 0, 0, .42);
+        transform: rotate(-2deg);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="grid"></div>
+    <div class="glow teal"></div>
+    <div class="glow blue"></div>
+
+    <div class="layout">
+      <div class="copy">
+        <div class="brand">
+          <div class="mark">
+            <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+              <path d="M7 10.5c4.4 0 4.4 4 8.9 4 4.4 0 4.4-4 8.9-4"
+                stroke="#fff" stroke-width="2.2" stroke-linecap="round" />
+              <path d="M7 17.5c4.4 0 4.4 4 8.9 4 4.4 0 4.4-4 8.9-4"
+                stroke="#fff" stroke-width="2.2" stroke-linecap="round" opacity=".78" />
+              <circle cx="8.5" cy="24.5" r="1.6" fill="#fff" opacity=".75" />
+              <circle cx="23.5" cy="24.5" r="1.6" fill="#fff" opacity=".75" />
+            </svg>
+          </div>
+          <div>
+            <div class="brand-name">Hydraline</div>
+            <div class="brand-sub">SEO for Flutter Web</div>
+          </div>
+        </div>
+
+        <h1>Real, crawlable<br /><span class="accent">HTML for Flutter Web</span></h1>
+        <p class="tagline">
+          Semantic pages in the first HTTP response. SSR, SSG and Flutter
+          islands from one document model. No rewrite.
+        </p>
+
+        <div class="chips">
+          <span class="chip">Real HTML</span>
+          <span class="chip blue">Streaming SSR</span>
+          <span class="chip blue">Static SSG</span>
+          <span class="chip gold">Islands</span>
+          <span class="chip">No cloaking</span>
+        </div>
+
+        <div class="footer">
+          <strong>github.com/MADEVAL/HydraLine</strong>
+          <span class="dot"></span>
+          <span>Dart + Flutter</span>
+          <span class="dot"></span>
+          <span>MIT</span>
+        </div>
+      </div>
+
+      <div class="shot-wrap">
+        <div class="shot-glow"></div>
+        <div class="browser">
+          <div class="bar">
+            <span class="dot-r"></span>
+            <span class="dot-y"></span>
+            <span class="dot-g"></span>
+            <div class="address">view-source:https://shop.example/product/espresso</div>
+          </div>
+          <pre class="code"><span class="tag">&lt;!DOCTYPE html&gt;</span>
+<span class="tag">&lt;html</span> <span class="attr">lang</span>=<span class="str">"en"</span><span class="tag">&gt;</span>
+<span class="tag">&lt;head&gt;</span>
+  <span class="tag">&lt;title&gt;</span>Espresso Machine<span class="tag">&lt;/title&gt;</span>
+  <span class="tag">&lt;meta</span> <span class="attr">name</span>=<span class="str">"description"</span>
+    <span class="attr">content</span>=<span class="str">"Compact 15-bar espresso machine."</span><span class="tag">&gt;</span>
+  <span class="tag">&lt;link</span> <span class="attr">rel</span>=<span class="str">"canonical"</span>
+    <span class="attr">href</span>=<span class="str">"https://shop.example/product/espresso"</span><span class="tag">&gt;</span>
+<span class="tag">&lt;/head&gt;</span>
+<span class="tag">&lt;body&gt;</span>
+  <span class="tag">&lt;main&gt;</span>
+    <span class="tag">&lt;h1&gt;</span>Espresso Machine<span class="tag">&lt;/h1&gt;</span>
+    <span class="tag">&lt;p&gt;</span>Real HTML. Real rankings.<span class="tag">&lt;/p&gt;</span>
+    <span class="island">&lt;hydraline-island</span> <span class="attr">id</span>=<span class="str">"calculator"</span>
+      <span class="attr">data-state</span>=<span class="str">'{"price":249}'</span><span class="island">&gt;</span>
+      <span class="muted">...server-rendered fallback...</span>
+    <span class="island">&lt;/hydraline-island&gt;</span>
+  <span class="tag">&lt;/main&gt;</span>
+<span class="tag">&lt;/body&gt;</span>
+<span class="tag">&lt;/html&gt;</span></pre>
+        </div>
+        <div class="badge">Flutter hydrates on scroll</div>
+      </div>
+    </div>
+  </body>
+</html>
