@@ -19,11 +19,12 @@ SEO · SSR · SSG · Islands
 
 ---
 
-Flutter Web paints your app into a `<canvas>`. Crawlers and social bots see an
-empty shell. **Hydraline fixes this at the root: your pages become real semantic
-HTML in the very first HTTP response** - and Flutter hydrates interactive islands
-on top. No new framework. No rewrite. **Works with ANY existing Flutter Web app
-- additively, one route at a time.**
+Your Flutter Web app is invisible to crawlers. They get a `<canvas>` and an
+empty shell.
+
+**Hydraline ships real semantic HTML in the very first HTTP response**, then
+hydrates interactive islands with Flutter. Keep your app, router and `main()`.
+No framework. No rewrite. Add crawlable routes one at a time.
 
 ## vs. Alternatives
 
