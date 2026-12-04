@@ -60,9 +60,19 @@ melos:
     test:coverage:
       description: Run tests with coverage and enforce per-package thresholds (I9).
       steps:
+        - coverage:clean
         - coverage:dart
         - coverage:dart:lcov
         - coverage:flutter
+        - coverage:check
+
+    coverage:clean:
+      description: Remove stale coverage reports before a fresh collection.
+      run: dart run tool/clean_coverage.dart
+
+    coverage:check:
+      description: Fail when a package is below its I9 line-coverage threshold.
+      run: dart run tool/check_coverage.dart
 
     bench:
       description: Benchmark serializer throughput and SSR stream.

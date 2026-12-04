@@ -36,6 +36,12 @@ customElements.define(
         return;
       }
 
+      /* Scoped islands deliberately render in the light DOM: styles are
+       * shared through @scope-like selectors and no shadow root is created. */
+      if (this.getAttribute('data-style-mode') === 'scoped') {
+        return;
+      }
+
       /* Reuse the declarative shadow root, or create one on the fly. On
        * browsers without DSD support the server-rendered <template> is
        * still inert in the light DOM: adopt its content so the fallback

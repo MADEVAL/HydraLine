@@ -60,6 +60,49 @@ void main() {
       expect(find.byType(SizedBox), findsWidgets);
     });
 
+    testWidgets('creates the factory future once across rebuilds', (
+      tester,
+    ) async {
+      var builds = 0;
+      IslandViewRegistry.register(tester.view.viewId, 'calc', {'price': 1});
+      final factories = <String, IslandFactory>{
+        'calc': (props) async {
+          builds++;
+          return Text('value ${props['price']}');
+        },
+      };
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: IslandHost(factories: factories),
+        ),
+      );
+      await tester.pump();
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: IslandHost(factories: factories),
+        ),
+      );
+      await tester.pump();
+      expect(builds, 1);
+    });
+
+    testWidgets('disposing the host unregisters its view binding', (
+      tester,
+    ) async {
+      IslandViewRegistry.register(tester.view.viewId, 'calc');
+      await tester.pumpWidget(
+        const Directionality(
+          textDirection: TextDirection.ltr,
+          child: IslandHost(factories: {}),
+        ),
+      );
+      expect(IslandViewRegistry.lookup(tester.view.viewId), isNotNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(IslandViewRegistry.lookup(tester.view.viewId), isNull);
+    });
+
     testWidgets('renders a fallback when the factory future rejects', (
       tester,
     ) async {

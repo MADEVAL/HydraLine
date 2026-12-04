@@ -1,3 +1,11 @@
+## 0.0.13
+
+- Cache isolation by request headers (`Cookie`, `Authorization`,
+  `Accept-Language`, ...), `private` Cache-Control by default, single-flight,
+  LRU eviction, `hydralineCacheKey`, weak ETags, redirect header validation,
+  304 without `content-length`, specific-route priority and asset HTTP
+  semantics.
+
 ## 0.0.12
 
 - Further shortened pubspec description; added AGENTS.md hard rules.

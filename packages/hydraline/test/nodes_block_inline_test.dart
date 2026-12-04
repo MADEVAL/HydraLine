@@ -9,14 +9,14 @@ void main() {
       expect(h.children, hasLength(1));
     });
 
-    test('asserts level in 1..6', () {
+    test('clamps level to 1..6 in release and debug builds', () {
+      expect(const HeadingNode(level: 7, children: []).level, 6);
+      expect(const HeadingNode(level: 0, children: []).level, 1);
       expect(
-        () => HeadingNode(level: 7, children: const []),
-        throwsA(isA<AssertionError>()),
-      );
-      expect(
-        () => HeadingNode(level: 0, children: const []),
-        throwsA(isA<AssertionError>()),
+        const HtmlSerializer().serializeFragment(
+          const HeadingNode(level: 7, children: [TextNode('x')]),
+        ),
+        '<h6>x</h6>',
       );
     });
   });

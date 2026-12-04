@@ -11,7 +11,6 @@ import 'assets/js_custom_element.dart' show jsCustomElement;
 import 'assets/js_dispatcher.dart' show jsDispatcher;
 import 'assets/js_service_worker.dart' show jsServiceWorker;
 import 'assets/js_virtual_views.dart' show jsVirtualViews;
-import 'route_adapter.dart' show RouteAdapter;
 
 /// Generates the default [SeoMeta] for a route when no explicit metadata is
 /// configured in the manifest.
@@ -20,9 +19,25 @@ import 'route_adapter.dart' show RouteAdapter;
 SeoMeta defaultSeoMeta(RouteEntry route) {
   final noindex = route.mode == RouteMode.app;
   return SeoMeta(
-    title: route.path,
+    title: _humanTitle(route.path),
     robots: RobotsDirectives(noindex: noindex || (route.noindex ?? false)),
   );
+}
+
+String _humanTitle(String path) {
+  final parts = path
+      .split('/')
+      .where((part) => part.isNotEmpty && !part.startsWith(':'))
+      .toList();
+  if (parts.isEmpty) {
+    return 'Home';
+  }
+  final last = parts.last.replaceAll(RegExp(r'[-_]'), ' ');
+  return last
+      .split(' ')
+      .where((word) => word.isNotEmpty)
+      .map((word) => '${word[0].toUpperCase()}${word.substring(1)}')
+      .join(' ');
 }
 
 /// The result of an SSG run.
@@ -49,7 +64,6 @@ abstract interface class SsgRunner {
   factory SsgRunner({
     required RouteManifest routeManifest,
     required Map<String, Object?> islandFactories,
-    RouteAdapter? routeAdapter,
     Map<String, SsgPageBuilder> builders,
   }) = _SsgRunner.create;
 
@@ -63,27 +77,22 @@ class _SsgRunner implements SsgRunner {
   _SsgRunner({
     required RouteManifest manifest,
     required Map<String, Object?> islandFactories,
-    RouteAdapter? adapter,
     Map<String, SsgPageBuilder> builders = const {},
   }) : _manifest = manifest,
-       _adapter = adapter,
        _islandFactories = islandFactories,
        _builders = builders;
 
   factory _SsgRunner.create({
     required RouteManifest routeManifest,
     required Map<String, Object?> islandFactories,
-    RouteAdapter? routeAdapter,
     Map<String, SsgPageBuilder> builders = const {},
   }) => _SsgRunner(
     manifest: routeManifest,
-    adapter: routeAdapter,
     islandFactories: islandFactories,
     builders: builders,
   );
 
   final RouteManifest _manifest;
-  final RouteAdapter? _adapter;
   final Map<String, Object?> _islandFactories;
   final Map<String, SsgPageBuilder> _builders;
   final HtmlSerializer _serializer = const HtmlSerializer();
@@ -93,7 +102,6 @@ class _SsgRunner implements SsgRunner {
 
   @override
   Future<SsgResult> run({required String outputDir}) async {
-    _adapter; // reserved for widget-based extraction
     final dir = Directory(outputDir);
     if (!await dir.exists()) {
       await dir.create(recursive: true);
@@ -105,9 +113,17 @@ class _SsgRunner implements SsgRunner {
 
     final entries = <SitemapEntry>[];
     var pagesWritten = 0;
+    final assetsCopied = _hasFlutterIslands();
 
     for (final route in _manifest.routes) {
       if (route.mode == RouteMode.app) {
+        // App routes never get a static page, but an explicit `sitemap: true`
+        // still lists the SPA location for crawlers.
+        if (route.includeInSitemap == true && _includeInSitemap(route)) {
+          entries.add(
+            SitemapEntry(loc: SafeUrl.parse('${baseUrl.value}${route.path}')),
+          );
+        }
         continue;
       }
 
@@ -116,7 +132,10 @@ class _SsgRunner implements SsgRunner {
           : <String>[route.path];
 
       for (final concretePath in paths) {
-        final root = _buildRoot(route, concretePath);
+        final root = _withServiceWorker(
+          _buildRoot(route, concretePath),
+          enabled: assetsCopied,
+        );
         final html = _serializer.serialize(root);
 
         final filePath = _filePath(outputDir, concretePath);
@@ -126,11 +145,13 @@ class _SsgRunner implements SsgRunner {
         pagesWritten++;
 
         final canonical = route.metadata?.canonical;
-        entries.add(
-          SitemapEntry(
-            loc: canonical ?? SafeUrl.parse('${baseUrl.value}$concretePath'),
-          ),
-        );
+        if (_includeInSitemap(route)) {
+          entries.add(
+            SitemapEntry(
+              loc: canonical ?? SafeUrl.parse('${baseUrl.value}$concretePath'),
+            ),
+          );
+        }
       }
     }
 
@@ -143,13 +164,13 @@ class _SsgRunner implements SsgRunner {
       await File('$outputDir/${entry.key}').writeAsString(entry.value);
     }
 
-    // Robots
+    // Robots: point crawlers at the generated sitemap.
     final robotsTxt = Robots.generate(
       rules: const [RobotsRule(userAgent: '*')],
+      sitemaps: [SafeUrl.parse('${baseUrl.value}/sitemap.xml')],
     );
     await File('$outputDir/robots.txt').writeAsString(robotsTxt);
 
-    final assetsCopied = _hasFlutterIslands();
     if (assetsCopied) {
       await _copyAssets(outputDir);
     }
@@ -157,25 +178,52 @@ class _SsgRunner implements SsgRunner {
     return SsgResult(pagesWritten: pagesWritten, assetsCopied: assetsCopied);
   }
 
-  /// Builds the page for [concretePath]: a registered [SsgPageBuilder] wins;
-  /// otherwise a metadata-only shell is produced from the route manifest.
-  DocumentNode _buildRoot(RouteEntry route, String concretePath) {
+  bool _includeInSitemap(RouteEntry route) {
+    if (route.includeInSitemap != null) {
+      return route.includeInSitemap!;
+    }
+    if (route.noindex ?? false) {
+      return false;
+    }
+    return !(route.metadata?.robots.noindex ?? false);
+  }
+
+  DocumentRootNode _buildRoot(RouteEntry route, String concretePath) {
     final builder = _builders[route.path];
     if (builder != null) {
       final built = builder(concretePath);
       if (built is DocumentRootNode) {
         return built;
       }
-      return DocumentRootNode(
-        head: buildHead(route.metadata ?? defaultSeoMeta(route)),
+      return buildDocument(
+        route.metadata ?? defaultSeoMeta(route),
         body: [built],
-        lang: route.metadata?.lang,
       );
     }
+    return buildDocument(route.metadata ?? defaultSeoMeta(route));
+  }
+
+  /// Registers the service worker that caches the Flutter engine assets.
+  /// The file is generated next to the pages, but without this snippet no
+  /// browser ever installs it.
+  DocumentRootNode _withServiceWorker(
+    DocumentRootNode root, {
+    required bool enabled,
+  }) {
+    if (!enabled) {
+      return root;
+    }
     return DocumentRootNode(
-      head: buildHead(route.metadata ?? defaultSeoMeta(route)),
-      body: const [],
-      lang: route.metadata?.lang,
+      head: root.head,
+      lang: root.lang,
+      body: [
+        ...root.body,
+        UnsafeHtmlNode.trusted(
+          "<script>if('serviceWorker' in navigator){"
+          "navigator.serviceWorker.register('/service-worker.js')"
+          '}</script>',
+        ),
+      ],
     );
   }
 
@@ -197,13 +245,36 @@ class _SsgRunner implements SsgRunner {
     }
   }
 
+  /// Writes clean URLs: `/product/espresso` becomes
+  /// `<output>/product/espresso/index.html`, so a plain static host serves the
+  /// same URL that the sitemap and canonical advertise. Rejects `.`/`..`
+  /// segments so a hostile manifest cannot escape [outputDir].
   String _filePath(String outputDir, String routePath) {
-    var path = routePath == '/' ? '/index' : routePath;
-    if (!path.endsWith('.html')) {
-      path = '$path.html';
+    if (!routePath.startsWith('/')) {
+      throw FormatException('route path must start with "/": $routePath');
     }
-    path = path.replaceAll(':', '-');
-    return '$outputDir$path';
+    final segments = <String>[];
+    for (final raw in routePath.split('/')) {
+      if (raw.isEmpty) {
+        continue;
+      }
+      final decoded = Uri.decodeComponent(raw);
+      if (decoded == '.' ||
+          decoded == '..' ||
+          decoded.contains('\\') ||
+          decoded.contains('/')) {
+        throw FormatException('unsafe route path: $routePath');
+      }
+      segments.add(decoded);
+    }
+    if (segments.isEmpty) {
+      return '$outputDir/index.html';
+    }
+    final relative = segments.join('/');
+    if (relative.endsWith('.html')) {
+      return '$outputDir/$relative';
+    }
+    return '$outputDir/$relative/index.html';
   }
 
   /// Strips a trailing slash so `origin + path` never doubles the separator.

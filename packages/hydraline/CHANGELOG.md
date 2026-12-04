@@ -1,6 +1,16 @@
+## 0.0.15
+
+- Sealed `SafeUrl`, cycle-safe island state, hardened `sanitizeHtml`,
+  escaped island runtime config, sitemap byte/relative-loc fixes and full
+  manifest round-trip.
+
 ## 0.0.14
 
 - Pubspec description under 180 chars.
+
+## 0.0.13
+
+- Maintenance release: README and pubspec description updates.
 
 ## 0.0.12
 

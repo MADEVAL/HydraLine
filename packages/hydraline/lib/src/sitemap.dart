@@ -1,6 +1,8 @@
 /// `sitemap.xml` generation with hreflang alternates and index auto-split.
 library;
 
+import 'dart:convert';
+
 import 'escaping.dart' show SafeUrl;
 
 /// `changefreq` values.
@@ -66,6 +68,7 @@ abstract final class Sitemap {
     final shards = <String>[];
     final current = StringBuffer();
     var count = 0;
+    var currentBytes = 0;
 
     void openShard() {
       current
@@ -73,6 +76,7 @@ abstract final class Sitemap {
         ..write(_header)
         ..write(_urlsetOpen);
       count = 0;
+      currentBytes = utf8.encode(current.toString()).length;
     }
 
     void closeShard() {
@@ -82,14 +86,17 @@ abstract final class Sitemap {
 
     openShard();
     await for (final entry in source.entries()) {
-      final url = _url(entry, changefreq, defaultPriority);
+      final url = _url(entry, baseUrl, changefreq, defaultPriority);
+      final urlBytes = utf8.encode(url).length;
       final wouldExceedBytes =
-          current.length + url.length + '</urlset>'.length > maxBytesPerFile;
+          currentBytes + urlBytes + utf8.encode('</urlset>').length >
+          maxBytesPerFile;
       if (count > 0 && (count >= maxUrlsPerFile || wouldExceedBytes)) {
         closeShard();
         openShard();
       }
       current.write(url);
+      currentBytes += urlBytes;
       count++;
     }
     closeShard();
@@ -120,11 +127,12 @@ abstract final class Sitemap {
 
   static String _url(
     SitemapEntry entry,
+    SafeUrl baseUrl,
     ChangeFreq? defaultChangefreq,
     double? defaultPriority,
   ) {
-    final buffer = StringBuffer('<url>')
-      ..write('<loc>${_escape(entry.loc.value)}</loc>');
+    final loc = _absolute(entry.loc.value, baseUrl.value);
+    final buffer = StringBuffer('<url>')..write('<loc>${_escape(loc)}</loc>');
     final lastmod = entry.lastmod;
     if (lastmod != null) {
       buffer.write('<lastmod>${_date(lastmod)}</lastmod>');
@@ -138,9 +146,10 @@ abstract final class Sitemap {
       buffer.write('<priority>${_priority(priority)}</priority>');
     }
     for (final alternate in entry.alternates) {
+      final href = _absolute(alternate.href.value, baseUrl.value);
       buffer.write(
         '<xhtml:link rel="alternate" hreflang="${_escape(alternate.hreflang)}" '
-        'href="${_escape(alternate.href.value)}"/>',
+        'href="${_escape(href)}"/>',
       );
     }
     buffer.write('</url>');
@@ -156,8 +165,18 @@ abstract final class Sitemap {
   }
 
   static String _priority(double value) {
+    if (!value.isFinite) {
+      throw ArgumentError.value(value, 'priority', 'must be a finite number');
+    }
     final clamped = value.clamp(0.0, 1.0);
     return clamped.toStringAsFixed(1);
+  }
+
+  /// Sitemap `<loc>` values must be absolute. Relative values are resolved
+  /// against [baseUrl] instead of being emitted verbatim.
+  static String _absolute(String loc, String baseUrl) {
+    final uri = Uri.parse(loc);
+    return uri.hasScheme ? loc : Uri.parse(baseUrl).resolve(loc).toString();
   }
 
   static String _joinBase(SafeUrl base, String name) {

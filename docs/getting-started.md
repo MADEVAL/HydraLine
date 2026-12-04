@@ -12,9 +12,9 @@
 ```yaml
 # pubspec.yaml
 dependencies:
-  hydraline: ^0.0.5           # always needed
-  hydraline_server: ^0.0.5    # for SSR / HTMX
-  hydraline_flutter: ^0.0.5   # for Flutter widgets / SSG
+  hydraline: ^0.0.15          # always needed
+  hydraline_server: ^0.0.13   # for SSR / HTMX
+  hydraline_flutter: ^0.0.13  # for Flutter widgets / SSG
 ```
 
 Skip `hydraline_server` for static-only sites (SSG). Skip `hydraline_flutter`
@@ -193,6 +193,8 @@ routes:
 ## SSR (Server-Side Rendering)
 
 ```dart
+import 'dart:io';
+
 import 'package:hydraline_server/hydraline_server.dart';
 import 'package:shelf/shelf.dart';
 import 'package:shelf/shelf_io.dart' as io;
@@ -270,9 +272,11 @@ body: [
 ],
 ```
 
-This injects three self-contained `<script>` tags: the `HYDRALINE_CONFIG`
-engine location, the custom element definition (`<hydraline-island>`), and the
-dispatcher (directive wiring, IntersectionObserver, engine loading).
+This injects a hidden `#hydraline-config` node carrying the engine location,
+the custom element definition (`<hydraline-island>`), and the dispatcher
+(directive wiring, IntersectionObserver, engine loading). The config travels
+as a data attribute, so `script-src 'self'` does not block it;
+`window.HYDRALINE_CONFIG` still works as an override.
 
 ## Verification
 

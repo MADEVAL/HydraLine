@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:hydraline/hydraline.dart';
+import 'package:hydraline/audit_cli.dart';
 import 'package:test/test.dart';
 
 const _goodHtml = '''

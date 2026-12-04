@@ -22,9 +22,9 @@ placeholders - all typed, all safe, all crawlable.
 
 ## Why
 
-Flutter Web renders into a `<canvas>` — crawlers see an empty shell. Hydraline
+Flutter Web renders into a `<canvas>` - crawlers see an empty shell. Hydraline
 fixes this: your pages become **real semantic HTML** in `view-source`. This
-package is the foundation — the `DocumentNode` tree that both the SSR server
+package is the foundation - the `DocumentNode` tree that both the SSR server
 and the SSG compiler consume. One model, two delivery paths, same bytes.
 
 - **Safe by construction.** `SafeUrl` rejects `javascript:`/`data:` at type
@@ -33,7 +33,7 @@ and the SSG compiler consume. One model, two delivery paths, same bytes.
 - **Full SEO head.** Open Graph (with image dimensions), Twitter Card, 9
   JSON-LD types (Product, Article, FAQ, Recipe, Event...), sitemap.xml
   (auto-split at 50k URLs), robots.txt, hreflang alternates, audit CLI.
-- **Zero dependencies on Flutter.** Works in any Dart VM — servers, CLIs, build
+- **Zero dependencies on Flutter.** Works in any Dart VM - servers, CLIs, build
   pipelines. The `hydraline_server` and `hydraline_flutter` packages build on
   this core, adding SSR/streaming (server) and widgets/SSG/islands (Flutter).
 
@@ -111,10 +111,10 @@ dart run hydraline:audit dist/index.html       # what a crawler sees
 
 ## Proven
 
-- **229 unit/widget tests** - including a 1e6-input XSS fuzz suite
+- **Core test suite** - including a 1e6-input XSS fuzz suite
 - **Single-pass serializer**: 10k paragraphs 29 ms (16.7 MB/s), no quadratic concat
-- **Security**: `SafeUrl` type-level allowlist, context-aware escaping, HTML sanitizer
-- **CI-gated**: analyze (`--fatal-infos`), format:check, boundaries (I1), coverage
+- **Security**: sealed `SafeUrl` allowlist, context-aware escaping, baseline HTML sanitizer
+- **Precommit-gated**: analyze (`--fatal-infos`), format:check, boundaries (I1), coverage
 
 Runnable example: [`example/main.dart`](example/main.dart).
 

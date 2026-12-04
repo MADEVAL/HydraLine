@@ -35,10 +35,10 @@ cd example
 dart run hydraline_example:build hydraline.routes.yaml dist
 # dist/:
 #   index.html                    home page: <main>, <h1>, <ul>, <p>, links
-#   product/espresso.html         hybrid: <hydraline-island>, OG tags, JSON-LD
-#   product/grinder.html          same for grinder
-#   sitemap.xml                   auto-split, with lastmod/changefreq/priority
-#   robots.txt
+#   product/espresso/index.html   hybrid: <hydraline-island>, OG tags, JSON-LD
+#   product/grinder/index.html    same for grinder
+#   sitemap.xml                   auto-split, loc (+ optional metadata)
+#   robots.txt                    User-agent + Sitemap
 #   hydraline-island.js           custom element (anti-CLS shadow DOM)
 #   hydraline-dispatcher.js       directive wiring + engine loading
 #   hydraline-virtual-views.js    tall-island segment observer

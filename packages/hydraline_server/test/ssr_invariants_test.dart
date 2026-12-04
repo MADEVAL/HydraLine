@@ -51,7 +51,7 @@ void main() {
       final warm = await httpGet(handler, '/');
       expect(warm.statusCode, 200);
       final etag = warm.headers['etag'];
-      expect(etag, matches(r'^"[0-9a-f]{16}"$'));
+      expect(etag, matches(r'^W/"[0-9a-f]{16}"$'));
 
       final reval = await httpGet(
         handler,

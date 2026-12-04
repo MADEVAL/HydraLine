@@ -53,7 +53,7 @@ void main() {
     test('wires the island runtime scripts (hybrid page)', () {
       expect(html, contains('src="/hydraline-island.js"'));
       expect(html, contains('src="/hydraline-dispatcher.js"'));
-      expect(html, contains('engineScript'));
+      expect(html, contains('data-engine-script="/flutter_bootstrap.js"'));
     });
 
     test('islandRuntime helper emits scripts matching the manual version', () {
@@ -66,8 +66,11 @@ void main() {
         ),
       );
       expect(helperHtml, contains('src="/hydraline-island.js"'));
-      expect(helperHtml, contains('HYDRALINE_CONFIG'));
-      expect(helperHtml, contains("engineScript:'/flutter_bootstrap.js'"));
+      expect(helperHtml, contains('id="hydraline-config"'));
+      expect(
+        helperHtml,
+        contains('data-engine-script="/flutter_bootstrap.js"'),
+      );
       expect(helperHtml, contains('<p>x</p>'));
     });
 

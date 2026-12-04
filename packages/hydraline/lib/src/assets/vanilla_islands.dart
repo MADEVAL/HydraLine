@@ -62,6 +62,8 @@ g('theme',Theme);
 function run(el){var kind=attr(el,'data-island');if(h[kind])
 for(var i=0;i<h[kind].length;i++){try{h[kind][i](el)}catch(e){}}}
 document.addEventListener('DOMContentLoaded',function(){
-each('[data-island]',run);each('[data-island-level="vanilla"]',run)});
+var all=$$('[data-island],[data-island-level="vanilla"]'),seen=[];
+for(var i=0;i<all.length;i++){var el=all[i];
+if(seen.indexOf(el)>-1)continue;seen.push(el);run(el)}});
 })();
 ''';

@@ -129,12 +129,15 @@ class _SeoValidator implements SeoValidator {
           );
         case LinkNode(:final rel) when rel == 'canonical':
           canonicalCount++;
-        case UnsafeHtmlNode(:final sanitizer) when sanitizer == null:
+        case UnsafeHtmlNode(:final sanitizer, :final trusted)
+            when sanitizer == null && !trusted:
           issues.add(
             const ValidationIssue(
-              severity: ValidationSeverity.warning,
+              severity: ValidationSeverity.error,
               code: 'unsafe_html_without_sanitizer',
-              message: 'UnsafeHtmlNode used without a sanitizer.',
+              message:
+                  'UnsafeHtmlNode used without a sanitizer. Use '
+                  'UnsafeHtmlNode.trusted() for static, trusted markup.',
             ),
           );
         default:

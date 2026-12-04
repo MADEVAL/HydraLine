@@ -16,9 +16,15 @@ class HydraApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Inherit an ancestor collector when none is passed explicitly. The
+    // documented quickstart wraps `SsgSandbox(collector: c, child:
+    // HydraApp(child: ...))`; shadowing the sandbox with a null collector
+    // silently produced an empty document.
+    final ancestor = HydraScope.maybeOf(context);
+    final effective = collector ?? ancestor?.collector;
     return HydraScope(
-      collector: collector,
-      isSsgMode: collector != null,
+      collector: effective,
+      isSsgMode: effective != null,
       child: child,
     );
   }
@@ -40,10 +46,14 @@ class HydraScope extends InheritedWidget {
 
   /// Finds the nearest [HydraScope] ancestor.
   static HydraScope of(BuildContext context) {
-    final scope = context.dependOnInheritedWidgetOfExactType<HydraScope>();
+    final scope = maybeOf(context);
     assert(scope != null, 'HydraScope not found in the widget tree');
     return scope!;
   }
+
+  /// Finds the nearest [HydraScope] ancestor, or `null` when absent.
+  static HydraScope? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<HydraScope>();
 
   @override
   bool updateShouldNotify(covariant HydraScope oldWidget) =>

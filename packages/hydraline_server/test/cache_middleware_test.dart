@@ -71,6 +71,21 @@ void main() {
       )((_) async => Response.notFound(''));
 
       final response = await httpGet(handler, '/');
+      expect(response.headers['cache-control'], 'private, max-age=300');
+    });
+
+    test('publicCache opts into a shared Cache-Control', () async {
+      final handler = hydralineMiddleware(
+        HydralineConfig(
+          manifest: RouteManifest.parseYaml(_manifestYaml),
+          builders: {'/': (_, _) => const DocumentRootNode(body: [])},
+          cache: HydralineCache.inMemory(),
+          cacheTtl: const Duration(minutes: 5),
+          publicCache: true,
+        ),
+      )((_) async => Response.notFound(''));
+
+      final response = await httpGet(handler, '/');
       expect(response.headers['cache-control'], 'public, max-age=300');
     });
 
@@ -198,7 +213,7 @@ routes:
       expect(second.statusCode, 304);
     });
 
-    test('ETag is a 64-bit hash (16 hex digits)', () async {
+    test('ETag is a weak 64-bit hash (16 hex digits)', () async {
       final handler = hydralineMiddleware(
         HydralineConfig(
           manifest: RouteManifest.parseYaml(_manifestYaml),
@@ -208,7 +223,7 @@ routes:
       )((_) async => Response.notFound(''));
 
       final response = await httpGet(handler, '/');
-      expect(response.headers['etag'], matches(r'^"[0-9a-f]{16}"$'));
+      expect(response.headers['etag'], matches(r'^W/"[0-9a-f]{16}"$'));
     });
 
     test(

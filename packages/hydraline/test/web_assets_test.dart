@@ -9,9 +9,8 @@ void main() {
       expect(vanillaIslandsJs, isNotEmpty);
     });
 
-    test('size with gzip approximation is under the budget', () {
-      final bytes = vanillaIslandsJs.codeUnits.length;
-      expect(bytes, lessThan(8192), skip: bytes > 8192 ? 'over budget' : false);
+    test('raw size is under the 8 KB budget', () {
+      expect(vanillaIslandsJs.codeUnits.length, lessThan(8192));
     });
 
     test('contains the event bus bootstrap', () {
@@ -54,13 +53,8 @@ void main() {
       expect(htmxGlueJs, isNotEmpty);
     });
 
-    test('size is under the budget', () {
-      final bytes = htmxGlueJs.codeUnits.length;
-      expect(
-        bytes,
-        lessThan(14336),
-        skip: bytes > 14336 ? 'over budget' : false,
-      );
+    test('raw size is under the 14 KB budget', () {
+      expect(htmxGlueJs.codeUnits.length, lessThan(14336));
     });
 
     test('references the HTMX script', () {

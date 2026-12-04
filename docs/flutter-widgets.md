@@ -238,9 +238,9 @@ enum IslandStyleMode { shadow, scoped }
 
 - `shadow` (default) - Declarative Shadow DOM. Full style isolation. The
   `<style>` block lives inside each island's shadow root.
-- `scoped` - CSS `@scope` or attribute prefix. Styles are emitted once in
-  the `<head>` and shared. Recommended for pages with many identical islands
-  (product cards, feeds).
+- `scoped` - light-DOM rendering with attribute-scoped CSS instead of a shadow
+  root. The fallback is hidden after hydration; use it when many identical
+  islands share a stylesheet.
 
 ## SsgCollector
 
@@ -358,9 +358,11 @@ void main() {
 
 ## Route Adapter
 
-Hydraline integrates with Flutter routers through the `RouteAdapter` interface.
-First-class support is provided for `go_router` (without a hard dependency -
-the adapter inspects the router object dynamically).
+Hydraline integrates with Flutter routers through the `RouteAdapter` interface
+for widget-based extraction in tests. First-class support is provided for
+`go_router` (without a hard dependency - the adapter inspects the router
+object dynamically). The pure-Dart `SsgRunner` is manifest-driven and does not
+take an adapter.
 
 ```dart
 abstract interface class RouteAdapter {
@@ -394,13 +396,15 @@ final adapter = Navigator2Adapter([
 
 ## SSG Runner
 
-The `SsgRunner` generates static HTML from a route manifest.
+The `SsgRunner` generates static HTML from a route manifest. Import it from
+the pure-Dart build surface, not the widget barrel:
 
 ```dart
+import 'package:hydraline_flutter/build.dart';
+
 SsgRunner({
   required RouteManifest routeManifest,
   required Map<String, Object?> islandFactories,
-  RouteAdapter? routeAdapter,           // optional; manifest drives iteration
   Map<String, SsgPageBuilder> builders = const {},
 })
 
@@ -408,7 +412,8 @@ Future<SsgResult> run({required String outputDir});
 ```
 
 The runner:
-1. Iterates the route manifest (skipping `app` routes)
+1. Iterates the route manifest (renders `document`/`hybrid` pages; `app`
+   routes are listed only when `sitemap: true`)
 2. Expands dynamic segments into concrete paths
 3. Builds a `DocumentNode` per page - a registered pure-Dart
    `SsgPageBuilder` (surface B) wins; otherwise a metadata-only shell is

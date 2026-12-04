@@ -22,17 +22,19 @@ by architecture). Add SEO to one route, keep the rest on your existing server.
 
 ## Why
 
-SEO without a server is SSG-only — you ship static files. Add this package and
+SEO without a server is SSG-only - you ship static files. Add this package and
 you get **server-side rendering**: the same `DocumentNode` tree streams from a
 shelf/Dart Frog handler, with real HTTP semantics.
 
-- **Anti-cloaking, proven.** Builders physically cannot see `User-Agent`.
-  Bots and humans get byte-identical HTML bodies — verified by CI test.
+- **Anti-cloaking, verified.** Builders receive the request but must not
+  branch on `User-Agent`; invariant tests prove bots and humans get
+  byte-identical HTML bodies for compliant builders.
 - **ETag, 304, cache-control.** Deterministic FNV-1a hash over rendered HTML,
   `If-None-Match` revalidation, configurable TTL, cache-key query normalisation.
-- **Bot-aware transport.** Buffered (Content-Length) for crawlers when cache is
-  on; chunked streaming for humans. HEAD semantics, redirects (301/302/303/307/
-  308/410), X-Robots-Tag per route type.
+- **Bot-aware transport.** Without a cache, buffered (Content-Length) for
+  crawlers and chunked streaming for humans. With a cache, both get the cached
+  buffered response. HEAD semantics, redirects (301/302/303/307/308/410),
+  X-Robots-Tag per route type.
 - **HTMX helpers.** First-class `HtmxResponse` with trigger/retarget/reswap
   headers, CRLF validation, fragment rendering, client-side redirect support.
 - **Zero Flutter dependency.** Works on any Dart server, not just behind a
@@ -44,7 +46,7 @@ shelf/Dart Frog handler, with real HTTP semantics.
 |---|---|
 | `hydralineMiddleware()` | Route-matching shelf middleware - `document` / `hybrid` / `app` modes, builder dispatch, redirect handling |
 | `HydralineConfig` | Configuration: manifest, builders, cache, TTL, bot UA pattern |
-| `DocumentBuilder` | Builder typedef - receives `Request` + matched `RouteEntry` as `data`. Architecturally UA-blind |
+| `DocumentBuilder` | Builder typedef - receives `Request` + matched `RouteEntry` as `data`; must not branch on `User-Agent` |
 | `ResponseDelivery` | Buffered (bots) and chunked streaming (users) from a `DocumentNode` tree |
 | `HydralineCache` | Pluggable cache interface + `InMemoryCache` with configurable `maxSize` and `maxEntryBytes` byte cap |
 | `Http` | Status helpers: `redirect()` (301/302/303/307/308), `notFound()`, `gone()`, `withRobots()`, path canonicalization |
@@ -58,11 +60,11 @@ shelf/Dart Frog handler, with real HTTP semantics.
 
 - **HEAD handling** - same status + headers as GET, empty body
 - **ETag / 304** - deterministic 64-bit FNV-1a hash over the rendered HTML, `If-None-Match` revalidation (RFC 9110)
-- **Cache-Control / Vary** - `max-age` from TTL, `Vary: Accept-Encoding`
+- **Cache-Control / Vary** - `private, max-age` from TTL (opt into `public` with `publicCache: true`), `Vary` lists the request headers the builder can read plus `Accept-Encoding`
 - **X-Robots-Tag** - `noindex` for `app` routes, `nofollow` from route metadata
 - **Cache-key normalisation** - `?a=1&b=2` and `?b=2&a=1` share one entry
-- **Bot-aware transport** - buffered (Content-Length) when cache is configured or bot UA matched; chunked for humans
-- **Anti-cloaking** - builders physically cannot see `User-Agent`. Byte-identical bodies verified by CI test
+- **Bot-aware transport** - without a cache: buffered for a bot UA, chunked for humans; with a cache both use the cached buffered body
+- **Anti-cloaking** - builders must not branch on `User-Agent`; byte-identical bodies are verified by invariant tests
 - **HTMX header safety** - CRLF rejected at construction (response-splitting prevention)
 
 ## Quick start
@@ -115,8 +117,8 @@ curl -H "If-None-Match: \"...\"" ...       # 304 Not Modified
 
 ## Proven
 
-- **107 unit/integration tests** - route matching, cache lifecycle, ETag/304, HEAD, redirects, SSR invariants (anti-cloaking byte-identity), HTMX headers
-- **SSR-invariant CI**: bot vs human bodies are byte-identical - proven by test
+- **Server test suite** - route matching, cache lifecycle, ETag/304, HEAD, redirects, SSR invariants (anti-cloaking byte-identity), HTMX headers
+- **SSR invariant suite**: bot vs human bodies are byte-identical - proven by test
 - **Cache-key normalisation**: query-parameter ordering doesn't fragment the cache
 - **HEAD semantics**: same status and headers as GET, empty body
 

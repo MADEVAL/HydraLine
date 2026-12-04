@@ -60,6 +60,44 @@ void main() {
     });
   });
 
+  group('Htmx.renderFragment', () {
+    test('renders a fragment with an explicit status', () async {
+      final response = Htmx.renderFragment(
+        const ParagraphNode(children: [TextNode('fragment')]),
+        status: 201,
+      );
+      expect(response.statusCode, 201);
+      expect(response.headers['content-type'], contains('text/html'));
+      expect(await bodyOf(response), '<p>fragment</p>');
+    });
+  });
+
+  group('HtmxResponse.toResponse', () {
+    test('emits trigger, retarget and reswap headers', () async {
+      final response = HtmxResponse(
+        body: const ParagraphNode(children: [TextNode('x')]),
+        trigger: const HtmxTrigger('saved'),
+        retarget: '#target',
+        reswap: 'outerHTML',
+      ).toResponse(status: 202);
+      expect(response.statusCode, 202);
+      expect(response.headers['hx-trigger'], 'saved');
+      expect(response.headers['hx-retarget'], '#target');
+      expect(response.headers['hx-reswap'], 'outerHTML');
+      expect(await bodyOf(response), '<p>x</p>');
+    });
+
+    test('omits optional headers when not provided', () {
+      final response = HtmxResponse(
+        body: const ParagraphNode(children: []),
+      ).toResponse();
+      expect(response.statusCode, 200);
+      expect(response.headers.containsKey('hx-trigger'), isFalse);
+      expect(response.headers.containsKey('hx-retarget'), isFalse);
+      expect(response.headers.containsKey('hx-reswap'), isFalse);
+    });
+  });
+
   group('HtmxResponse header safety', () {
     test('rejects a CRLF-injecting trigger value', () {
       expect(

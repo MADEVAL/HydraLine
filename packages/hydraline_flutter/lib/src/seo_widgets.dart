@@ -14,18 +14,11 @@ import 'hydra_app.dart' show HydraScope;
 
 /// Self-registering SEO widgets.
 abstract final class Seo {
-  static Widget text(String text, {int? headingLevel, Key? key}) => _SeoText(
-    text: text,
-    headingLevel: headingLevel,
-    key: key ?? ValueKey('seo-text-$text'),
-  );
+  static Widget text(String text, {int? headingLevel, Key? key}) =>
+      _SeoText(text: text, headingLevel: headingLevel, key: key);
 
   static Widget heading(String text, {required int level, Key? key}) =>
-      _SeoHeading(
-        text: text,
-        level: level,
-        key: key ?? ValueKey('seo-h$level-$text'),
-      );
+      _SeoHeading(text: text, level: level, key: key);
 
   static Widget image(
     String src, {
@@ -33,49 +26,34 @@ abstract final class Seo {
     int? width,
     int? height,
     Key? key,
-  }) => _SeoImage(
-    src: src,
-    alt: alt,
-    width: width,
-    height: height,
-    key: key ?? ValueKey('seo-img-$src'),
-  );
+  }) => _SeoImage(src: src, alt: alt, width: width, height: height, key: key);
 
   /// A link with dual nature: registers an `<a href>` for extraction and is
   /// tappable at runtime. When [onTap] is omitted, internal hrefs (starting
   /// with `/`) navigate via `Navigator.pushNamed`; external hrefs need an
   /// explicit [onTap] (for example with `url_launcher`).
+  /// A link with an optional explicit [label] for the extracted anchor text.
+  /// Use [label] when [child] is not a [Text] (for example an icon or image).
   static Widget link({
     required String href,
     required Widget child,
+    String? label,
     VoidCallback? onTap,
     Key? key,
-  }) => _SeoLink(
-    href: href,
-    onTap: onTap,
-    child: child,
-    key: key ?? ValueKey('seo-link-$href'),
-  );
+  }) =>
+      _SeoLink(href: href, label: label, onTap: onTap, child: child, key: key);
 
   static Widget section({
     required SectionRole role,
     required List<Widget> children,
     Key? key,
-  }) => _SeoSection(
-    role: role,
-    children: children,
-    key: key ?? ValueKey('seo-section-${role.name}'),
-  );
+  }) => _SeoSection(role: role, children: children, key: key);
 
   static Widget list({
     required bool ordered,
     required List<Widget> items,
     Key? key,
-  }) => _SeoList(
-    ordered: ordered,
-    items: items,
-    key: key ?? ValueKey('seo-list-${ordered ? "ol" : "ul"}'),
-  );
+  }) => _SeoList(ordered: ordered, items: items, key: key);
 
   static Widget head(SeoMeta meta) =>
       _SeoHead(meta: meta, key: const ValueKey('seo-head'));
@@ -92,7 +70,7 @@ class _SeoText extends StatelessWidget {
     HydraScope.of(context).collector?.addText(
       text,
       headingLevel: headingLevel,
-      key: key?.toString() ?? '',
+      key: key?.toString(),
     );
     return Text(text);
   }
@@ -106,7 +84,9 @@ class _SeoHeading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    HydraScope.of(context).collector?.addText(text, headingLevel: level);
+    HydraScope.of(
+      context,
+    ).collector?.addText(text, headingLevel: level, key: key?.toString());
     return Text(text);
   }
 }
@@ -130,7 +110,13 @@ class _SeoImage extends StatelessWidget {
     final scope = HydraScope.of(context);
     final url = SafeUrl.tryParse(src);
     if (url != null) {
-      scope.collector?.addImage(url, alt, width: width, height: height);
+      scope.collector?.addImage(
+        url,
+        alt,
+        width: width,
+        height: height,
+        key: key?.toString(),
+      );
     }
     final w = width?.toDouble();
     final h = height?.toDouble();
@@ -153,23 +139,30 @@ class _SeoLink extends StatelessWidget {
   const _SeoLink({
     required this.href,
     required this.child,
+    this.label,
     this.onTap,
     super.key,
   });
 
   final String href;
   final Widget child;
+  final String? label;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final url = SafeUrl.tryParse(href);
     if (url != null) {
-      final label = switch (child) {
-        final Text text => text.data ?? '',
-        _ => '',
-      };
-      HydraScope.of(context).collector?.addLink(url, label);
+      final text =
+          label ??
+          switch (child) {
+            final Text text => text.data ?? '',
+            final Image image => image.semanticLabel ?? '',
+            _ => '',
+          };
+      HydraScope.of(
+        context,
+      ).collector?.addLink(url, text, key: key?.toString());
     }
     return Semantics(
       link: true,

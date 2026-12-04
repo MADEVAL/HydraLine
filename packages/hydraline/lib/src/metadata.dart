@@ -120,6 +120,19 @@ class SeoMeta {
   final List<({String rel, SafeUrl href})> extraLinks;
 }
 
+/// Builds a full document from [meta], carrying `SeoMeta.lang` onto the
+/// `<html lang>` attribute. Prefer this over calling [buildHead] directly so
+/// the document language has a single source.
+DocumentRootNode buildDocument(
+  SeoMeta meta, {
+  List<DocumentNode> body = const [],
+  List<JsonLdSchema> structuredData = const [],
+}) => DocumentRootNode(
+  head: buildHead(meta, structuredData: structuredData),
+  body: body,
+  lang: meta.lang,
+);
+
 /// Builds a deterministic `<head>` from [meta].
 ///
 /// Order: charset, title, viewport, description, robots, canonical, Open Graph,

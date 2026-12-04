@@ -11,9 +11,6 @@ import 'island_host.dart' show IslandViewRegistry;
 /// Registers the view -> island binding for [viewId] from the platform
 /// `initialData`, when present. Malformed data never crashes the runtime.
 void registerViewBindingFromPlatform(int viewId) {
-  if (IslandViewRegistry.lookup(viewId) != null) {
-    return;
-  }
   try {
     final raw = ui_web.views.getInitialData(viewId);
     final data = raw?.dartify();

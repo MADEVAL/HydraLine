@@ -19,7 +19,7 @@ one route at a time.
 
 ## Proven
 
-- **486 unit/widget tests** (hydraline 229, server 107, flutter 140, example 14)
+- **500+ unit/widget tests** (core, server, Flutter and example suites)
 - **26 Playwright e2e tests** in real Chrome: all hydration directives, vanilla
   islands (accordion/tabs/carousel/theme/lazy/copy), failure paths, re-wire guard
 - **Real-engine e2e tests** (`melos run e2e:engine`): flutter build web + SSG

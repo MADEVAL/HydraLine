@@ -177,11 +177,77 @@ class _RouteManifest implements RouteManifest {
     if (meta.lang != null) {
       out.writeln('      lang: ${_scalar(meta.lang!)}');
     }
+    if (meta.charset != 'utf-8') {
+      out.writeln('      charset: ${_scalar(meta.charset)}');
+    }
+    if (meta.viewport != 'width=device-width, initial-scale=1') {
+      out.writeln('      viewport: ${_scalar(meta.viewport)}');
+    }
     if (meta.robots.noindex || meta.robots.nofollow) {
       out
         ..writeln('      robots:')
         ..writeln('        noindex: ${meta.robots.noindex}')
         ..writeln('        nofollow: ${meta.robots.nofollow}');
+    }
+    final openGraph = meta.openGraph;
+    if (openGraph != null) {
+      out.writeln('      open_graph:');
+      _writeString(out, 'title', openGraph.title);
+      _writeString(out, 'description', openGraph.description);
+      _writeString(out, 'type', openGraph.type);
+      _writeString(out, 'url', openGraph.url?.value);
+      _writeString(out, 'image', openGraph.image?.value);
+      _writeString(out, 'image_alt', openGraph.imageAlt);
+      if (openGraph.imageWidth != null) {
+        out.writeln('        image_width: ${openGraph.imageWidth}');
+      }
+      if (openGraph.imageHeight != null) {
+        out.writeln('        image_height: ${openGraph.imageHeight}');
+      }
+      _writeString(out, 'image_secure_url', openGraph.imageSecureUrl?.value);
+      _writeString(out, 'locale', openGraph.locale);
+      _writeString(out, 'site_name', openGraph.siteName);
+    }
+    final twitter = meta.twitter;
+    if (twitter != null) {
+      out
+        ..writeln('      twitter:')
+        ..writeln('        card: ${_scalar(twitter.card.name)}');
+      _writeString(out, 'title', twitter.title);
+      _writeString(out, 'description', twitter.description);
+      _writeString(out, 'image', twitter.image?.value);
+      _writeString(out, 'site', twitter.site);
+      _writeString(out, 'creator', twitter.creator);
+    }
+    if (meta.hreflang.isNotEmpty) {
+      out.writeln('      hreflang:');
+      for (final alternate in meta.hreflang) {
+        out
+          ..writeln('        - hreflang: ${_scalar(alternate.hreflang)}')
+          ..writeln('          href: ${_scalar(alternate.href.value)}');
+      }
+    }
+    if (meta.extraMeta.isNotEmpty) {
+      out.writeln('      extra_meta:');
+      for (final extra in meta.extraMeta) {
+        out
+          ..writeln('        - name: ${_scalar(extra.name)}')
+          ..writeln('          content: ${_scalar(extra.content)}');
+      }
+    }
+    if (meta.extraLinks.isNotEmpty) {
+      out.writeln('      extra_links:');
+      for (final extra in meta.extraLinks) {
+        out
+          ..writeln('        - rel: ${_scalar(extra.rel)}')
+          ..writeln('          href: ${_scalar(extra.href.value)}');
+      }
+    }
+  }
+
+  void _writeString(StringSink out, String key, String? value) {
+    if (value != null) {
+      out.writeln('        $key: ${_scalar(value)}');
     }
   }
 }
@@ -193,8 +259,43 @@ String _encodeSource(ContentSource source) => switch (source) {
 };
 
 String _scalar(String value) {
-  final escaped = value.replaceAll(r'\', r'\\').replaceAll('"', r'\"');
+  final escaped = value
+      .replaceAll(r'\', r'\\')
+      .replaceAll('"', r'\"')
+      .replaceAll('\r', r'\r')
+      .replaceAll('\n', r'\n')
+      .replaceAll('\t', r'\t');
   return '"$escaped"';
+}
+
+bool? _asBool(Object? value, String field) {
+  if (value == null) {
+    return null;
+  }
+  if (value is bool) {
+    return value;
+  }
+  throw FormatException('`$field` must be a boolean');
+}
+
+String? _asString(Object? value, String field) {
+  if (value == null) {
+    return null;
+  }
+  if (value is String) {
+    return value;
+  }
+  throw FormatException('`$field` must be a string');
+}
+
+int? _asInt(Object? value, String field) {
+  if (value == null) {
+    return null;
+  }
+  if (value is int) {
+    return value;
+  }
+  throw FormatException('`$field` must be an integer');
 }
 
 RouteManifest _parseYaml(String yaml) {
@@ -215,8 +316,8 @@ RouteManifest _parseYaml(String yaml) {
   }
   return _RouteManifest(
     List.unmodifiable(routes),
-    version: doc['version'] as String?,
-    baseUrl: doc['base_url'] as String?,
+    version: _asString(doc['version'], 'version'),
+    baseUrl: _asString(doc['base_url'], 'base_url'),
   );
 }
 
@@ -250,11 +351,13 @@ RouteEntry _parseRoute(YamlMap raw) {
   return RouteEntry(
     path: path,
     mode: mode,
-    contentSource: _parseSource(raw['content_source'] as String?),
+    contentSource: _parseSource(
+      _asString(raw['content_source'], 'content_source'),
+    ),
     metadata: _parseMetadata(raw['metadata']),
     dynamicSegments: dynamicSegments,
-    noindex: raw['noindex'] as bool?,
-    includeInSitemap: raw['sitemap'] as bool?,
+    noindex: _asBool(raw['noindex'], 'noindex'),
+    includeInSitemap: _asBool(raw['sitemap'], 'sitemap'),
   );
 }
 
@@ -275,21 +378,169 @@ ContentSource? _parseSource(String? value) {
 }
 
 SeoMeta? _parseMetadata(Object? raw) {
-  if (raw is! YamlMap) {
+  if (raw == null) {
     return null;
   }
-  final canonical = raw['canonical'] as String?;
+  if (raw is! YamlMap) {
+    throw const FormatException('`metadata` must be a map');
+  }
+  final canonical = _asString(raw['canonical'], 'metadata.canonical');
   final robots = raw['robots'];
   return SeoMeta(
-    title: (raw['title'] as String?) ?? '',
-    description: raw['description'] as String?,
+    title: _asString(raw['title'], 'metadata.title') ?? '',
+    description: _asString(raw['description'], 'metadata.description'),
     canonical: canonical == null ? null : SafeUrl.parse(canonical),
-    lang: raw['lang'] as String?,
+    lang: _asString(raw['lang'], 'metadata.lang'),
+    charset: _asString(raw['charset'], 'metadata.charset') ?? 'utf-8',
+    viewport:
+        _asString(raw['viewport'], 'metadata.viewport') ??
+        'width=device-width, initial-scale=1',
     robots: robots is YamlMap
         ? RobotsDirectives(
-            noindex: (robots['noindex'] as bool?) ?? false,
-            nofollow: (robots['nofollow'] as bool?) ?? false,
+            noindex:
+                _asBool(robots['noindex'], 'metadata.robots.noindex') ?? false,
+            nofollow:
+                _asBool(robots['nofollow'], 'metadata.robots.nofollow') ??
+                false,
           )
         : const RobotsDirectives(),
+    openGraph: _parseOpenGraph(raw['open_graph']),
+    twitter: _parseTwitterMap(raw['twitter']),
+    hreflang: _parseHreflang(raw['hreflang']),
+    extraMeta: _parseExtraMeta(raw['extra_meta']),
+    extraLinks: _parseExtraLinks(raw['extra_links']),
   );
+}
+
+OpenGraph? _parseOpenGraph(Object? raw) {
+  if (raw == null) {
+    return null;
+  }
+  if (raw is! YamlMap) {
+    throw const FormatException('`metadata.open_graph` must be a map');
+  }
+  SafeUrl? url(Object? value, String field) {
+    final text = _asString(value, field);
+    return text == null ? null : SafeUrl.parse(text);
+  }
+
+  return OpenGraph(
+    title: _asString(raw['title'], 'open_graph.title'),
+    description: _asString(raw['description'], 'open_graph.description'),
+    type: _asString(raw['type'], 'open_graph.type'),
+    url: url(raw['url'], 'open_graph.url'),
+    image: url(raw['image'], 'open_graph.image'),
+    imageAlt: _asString(raw['image_alt'], 'open_graph.image_alt'),
+    imageWidth: _asInt(raw['image_width'], 'open_graph.image_width'),
+    imageHeight: _asInt(raw['image_height'], 'open_graph.image_height'),
+    imageSecureUrl: url(raw['image_secure_url'], 'open_graph.image_secure_url'),
+    locale: _asString(raw['locale'], 'open_graph.locale'),
+    siteName: _asString(raw['site_name'], 'open_graph.site_name'),
+  );
+}
+
+TwitterCard? _parseTwitterMap(Object? raw) {
+  if (raw == null) {
+    return null;
+  }
+  if (raw is! YamlMap) {
+    throw const FormatException('`metadata.twitter` must be a map');
+  }
+  final cardName = _asString(raw['card'], 'twitter.card');
+  final card = TwitterCardType.values.firstWhere(
+    (value) => value.name == cardName,
+    orElse: () => throw FormatException('unknown twitter.card: $cardName'),
+  );
+  final image = _asString(raw['image'], 'twitter.image');
+  return TwitterCard(
+    card: card,
+    title: _asString(raw['title'], 'twitter.title'),
+    description: _asString(raw['description'], 'twitter.description'),
+    image: image == null ? null : SafeUrl.parse(image),
+    site: _asString(raw['site'], 'twitter.site'),
+    creator: _asString(raw['creator'], 'twitter.creator'),
+  );
+}
+
+List<HreflangAlternate> _parseHreflang(Object? raw) {
+  if (raw == null) {
+    return const [];
+  }
+  if (raw is! YamlList) {
+    throw const FormatException('`metadata.hreflang` must be a list');
+  }
+  return [
+    for (final item in raw)
+      if (item is YamlMap)
+        HreflangAlternate(
+          hreflang:
+              _asString(item['hreflang'], 'hreflang.hreflang') ??
+              (throw const FormatException(
+                '`hreflang` entries require a `hreflang` value',
+              )),
+          href: SafeUrl.parse(
+            _asString(item['href'], 'hreflang.href') ??
+                (throw const FormatException(
+                  '`hreflang` entries require an `href` value',
+                )),
+          ),
+        )
+      else
+        throw const FormatException('`hreflang` entries must be maps'),
+  ];
+}
+
+List<({String name, String content})> _parseExtraMeta(Object? raw) {
+  if (raw == null) {
+    return const [];
+  }
+  if (raw is! YamlList) {
+    throw const FormatException('`metadata.extra_meta` must be a list');
+  }
+  return [
+    for (final item in raw)
+      if (item is YamlMap)
+        (
+          name:
+              _asString(item['name'], 'extra_meta.name') ??
+              (throw const FormatException(
+                '`extra_meta` entries require a `name` value',
+              )),
+          content:
+              _asString(item['content'], 'extra_meta.content') ??
+              (throw const FormatException(
+                '`extra_meta` entries require a `content` value',
+              )),
+        )
+      else
+        throw const FormatException('`extra_meta` entries must be maps'),
+  ];
+}
+
+List<({String rel, SafeUrl href})> _parseExtraLinks(Object? raw) {
+  if (raw == null) {
+    return const [];
+  }
+  if (raw is! YamlList) {
+    throw const FormatException('`metadata.extra_links` must be a list');
+  }
+  return [
+    for (final item in raw)
+      if (item is YamlMap)
+        (
+          rel:
+              _asString(item['rel'], 'extra_links.rel') ??
+              (throw const FormatException(
+                '`extra_links` entries require a `rel` value',
+              )),
+          href: SafeUrl.parse(
+            _asString(item['href'], 'extra_links.href') ??
+                (throw const FormatException(
+                  '`extra_links` entries require an `href` value',
+                )),
+          ),
+        )
+      else
+        throw const FormatException('`extra_links` entries must be maps'),
+  ];
 }

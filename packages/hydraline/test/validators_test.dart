@@ -101,12 +101,26 @@ void main() {
       expect(codes(root), contains('duplicate_canonical'));
     });
 
-    test('unsafe html without sanitizer warns', () {
+    test('unsafe html without sanitizer fails validation', () {
       const root = DocumentRootNode(body: [UnsafeHtmlNode('<b>x</b>')]);
       final issue = validator
           .validate(root)
           .firstWhere((i) => i.code == 'unsafe_html_without_sanitizer');
-      expect(issue.severity, ValidationSeverity.warning);
+      expect(issue.severity, ValidationSeverity.error);
+    });
+
+    test('trusted unsafe html is exempt from the sanitizer error', () {
+      const root = DocumentRootNode(body: [UnsafeHtmlNode.trusted('<b>x</b>')]);
+      expect(
+        validator.validate(root),
+        isNot(
+          contains(
+            predicate<ValidationIssue>(
+              (i) => i.code == 'unsafe_html_without_sanitizer',
+            ),
+          ),
+        ),
+      );
     });
 
     test('sanitized unsafe html does not warn', () {

@@ -81,10 +81,12 @@ final class LinkNode extends DocumentNode {
 
 // ── Block ────────────────────────────────────────────────────────────────────
 
-/// A heading `<h1>`..`<h6>`.
+/// A heading `<h1>`..`<h6>`. The [level] is clamped to `1..6`, including in
+/// release builds where assertions are disabled, so the serializer can never
+/// emit an invalid `<h0>`/`<h7>` element.
 final class HeadingNode extends DocumentNode {
-  const HeadingNode({required this.level, required this.children})
-    : assert(level >= 1 && level <= 6, 'heading level must be in 1..6');
+  const HeadingNode({required int level, required this.children})
+    : level = level < 1 ? 1 : (level > 6 ? 6 : level);
 
   final int level;
 
@@ -283,6 +285,17 @@ final class IslandPlaceholderNode extends DocumentNode {
   List<DocumentNode> get children => fallback;
 }
 
+/// A segment of a tall Flutter island split for virtual views. The shared
+/// `hydraline-virtual-views.js` observer dispatches enter/leave events for it.
+final class IslandSegmentNode extends DocumentNode {
+  const IslandSegmentNode({required this.id, this.children = const []});
+
+  final String id;
+
+  @override
+  final List<DocumentNode> children;
+}
+
 /// An HTMX island (level 1).
 final class HtmxIslandNode extends DocumentNode {
   const HtmxIslandNode({
@@ -324,23 +337,58 @@ final class VanillaIslandNode extends DocumentNode {
 
 // ── Unsafe HTML (opt-in, the only raw-HTML escape hatch) ─────────────────────
 
-/// Strips the most common XSS vectors from raw HTML: `<script>` elements
-/// and inline event-handler attributes (`on*`). This is a baseline
-/// defence, not a full HTML sanitizer - pass it as [UnsafeHtmlNode.sanitizer]
-/// when the raw HTML cannot be fully trusted.
+/// Strips the most common XSS vectors from raw HTML: script/iframe/object/
+/// embed elements, inline event-handler attributes (`on*`, quoted or not,
+/// including the `<svg/onload=...>` form) and `javascript:` / `vbscript:` /
+/// `data:text/html` URLs in URL-bearing attributes.
+///
+/// This is a baseline defence, **not** a full HTML sanitizer. It does not
+/// parse HTML and cannot be trusted with arbitrary attacker-controlled
+/// markup; use a dedicated sanitizer for untrusted input.
 String sanitizeHtml(String html) {
   var clean = html;
+  for (final tag in const ['script', 'iframe', 'object', 'embed']) {
+    clean = clean.replaceAll(
+      RegExp('<$tag\\b[^>]*>[\\s\\S]*?</$tag\\s*>', caseSensitive: false),
+      '',
+    );
+    // Stray opening/closing tags (self-closing, unclosed, or the pair already
+    // removed above).
+    clean = clean.replaceAll(
+      RegExp('</?$tag\\b[^>]*>', caseSensitive: false),
+      '',
+    );
+  }
   clean = clean.replaceAll(
-    RegExp(r'<script[^>]*>[\s\S]*?</script>', caseSensitive: false),
+    RegExp(r'''(?:\s|/)on\w+\s*=\s*"[^"]*"''', caseSensitive: false),
     '',
   );
   clean = clean.replaceAll(
-    RegExp(r'\s+on\w+\s*=\s*"[^"]*"', caseSensitive: false),
+    RegExp(r"(?:\s|/)on\w+\s*=\s*'[^']*'", caseSensitive: false),
     '',
   );
   clean = clean.replaceAll(
-    RegExp(r"\s+on\w+\s*=\s*'[^']*'", caseSensitive: false),
+    RegExp(r'(?:\s|/)on\w+\s*=\s*[^\s>]+', caseSensitive: false),
     '',
+  );
+  clean = clean.replaceAllMapped(
+    RegExp(
+      r'''(\s)(href|src|action|formaction|xlink:href)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)''',
+      caseSensitive: false,
+    ),
+    (match) {
+      final value = match.group(3)!;
+      final bare = value
+          .replaceAll(RegExp(r'''^["']|["']$'''), '')
+          .trim()
+          .toLowerCase();
+      if (bare.startsWith('javascript:') ||
+          bare.startsWith('vbscript:') ||
+          bare.startsWith('data:text/html')) {
+        return '';
+      }
+      return match.group(0)!;
+    },
   );
   return clean;
 }
@@ -351,14 +399,18 @@ String sanitizeHtml(String html) {
 /// For trusted, static HTML (e.g. an injected `<base>` tag), prefer the
 /// [UnsafeHtmlNode.trusted] constructor which documents the intent.
 final class UnsafeHtmlNode extends DocumentNode {
-  const UnsafeHtmlNode(this.rawHtml, {this.sanitizer});
+  const UnsafeHtmlNode(this.rawHtml, {this.sanitizer, this.trusted = false});
 
   /// Bypasses the sanitizer - use only for fully trusted, static HTML
   /// that is known to carry no user-controlled content.
-  const UnsafeHtmlNode.trusted(this.rawHtml) : sanitizer = null;
+  const UnsafeHtmlNode.trusted(this.rawHtml) : sanitizer = null, trusted = true;
 
   final String rawHtml;
   final String Function(String raw)? sanitizer;
+
+  /// `true` for the [UnsafeHtmlNode.trusted] constructor. Trusted nodes are
+  /// exempt from the validator's missing-sanitizer error.
+  final bool trusted;
 
   /// Returns [sanitizer] applied to [rawHtml], or the raw HTML unchanged when
   /// no sanitizer was provided.

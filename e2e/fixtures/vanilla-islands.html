@@ -5,7 +5,13 @@
     <title>vanilla islands (L1)</title>
   </head>
   <body>
-    <div data-island="accordion" id="acc">
+    <!-- Serializer output carries BOTH selectors; the runtime must boot the
+         element once, not twice (a double listener cancels the toggle). -->
+    <div
+      data-island="accordion"
+      data-island-level="vanilla"
+      id="acc"
+    >
       <details>
         <summary id="acc-summary">More</summary>
         <p>hidden content</p>

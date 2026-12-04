@@ -174,6 +174,17 @@ void main() {
       expect(diff.diffs.single.index, 0);
     });
 
+    test('insertion at the start does not produce a false 100% divergence', () {
+      final diff = SsgDomDiff.compare(
+        '<html><body><span>A</span><span>B</span><span>C</span>'
+            '</body></html>',
+        '<html><body><span>New</span><span>A</span><span>B</span>'
+            '<span>C</span></body></html>',
+      );
+      expect(diff.divergencePercent, lessThan(50));
+      expect(diff.diffs, hasLength(1));
+    });
+
     test('HTML structure mismatch handled gracefully', () {
       final diff = SsgDomDiff.compare(
         '<html><body><p>One</p><p>Two</p></body></html>',

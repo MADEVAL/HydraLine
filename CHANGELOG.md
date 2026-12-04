@@ -6,6 +6,14 @@ each package's own changelog:
 [hydraline_server](packages/hydraline_server/CHANGELOG.md) ·
 [hydraline_flutter](packages/hydraline_flutter/CHANGELOG.md).
 
+## 0.0.15
+
+- Repository-wide audit fixes: cache isolation (`private` default, header-aware
+  keys, `Vary`, single-flight, LRU), header-injection rejection, double-init
+  guard for L1 islands, correct SSG URLs and sitemap flags, sealed `SafeUrl`,
+  hardened `sanitizeHtml`, island runtime escaping, SEO dedup, CI slimmed to a
+  local-first smoke check, coverage gate in `melos run test:coverage`.
+
 ## 0.0.8
 
 - Cross-link banner at top of every package README: shows all three packages

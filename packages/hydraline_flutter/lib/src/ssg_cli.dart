@@ -10,14 +10,12 @@ import 'dart:io';
 
 import 'package:hydraline/hydraline.dart' show RouteManifest;
 
-import 'route_adapter.dart' show RouteAdapter;
 import 'ssg_runner.dart' show SsgPageBuilder, SsgRunner;
 
 Future<int> runSsgCli({
   required String manifestPath,
   required String outputDir,
   required Map<String, Object?> islandFactories,
-  RouteAdapter? adapter,
   Map<String, SsgPageBuilder> builders = const {},
 }) async {
   try {
@@ -32,7 +30,6 @@ Future<int> runSsgCli({
 
     final runner = SsgRunner(
       routeManifest: manifest,
-      routeAdapter: adapter,
       islandFactories: islandFactories,
       builders: builders,
     );

@@ -11,7 +11,7 @@
 
 **Real, crawlable HTML for Flutter Web. No rewrite. One route at a time.**
 
-[![tests](https://img.shields.io/badge/tests-486%20passed-brightgreen)](#)
+[![tests](https://img.shields.io/badge/tests-500%2B%20passed-brightgreen)](#)
 [![e2e](https://img.shields.io/badge/e2e-Chrome%2026%20passed-brightgreen)](#)
 [![CLS](https://img.shields.io/badge/CLS-≈%200-blue)](#)
 [![XSS](https://img.shields.io/badge/XSS%20fuzz-1e6%20inputs%20passed-brightgreen)](#)
@@ -48,8 +48,9 @@ on top. No new framework. No rewrite. **Works with ANY existing Flutter Web app
   + HTMX islands (~8-14 KB, no Flutter engine). L2: full Flutter islands
   (engine loads only when an island triggers). ~80% of content interactivity
   never needs the engine.
-- **Zero cloaking, by architecture.** Builders physically cannot see the
-  `User-Agent` - bots and users get byte-identical bodies. Verified by CI test.
+- **Zero cloaking, verified.** Builders receive the request but must not
+  branch on `User-Agent`; the audit CLI and invariant tests prove bot and user
+  bodies are byte-identical for compliant builders.
 - **Zero layout shift.** Islands reserve exact pixel dimensions with Declarative
   Shadow DOM - CLS ≈ 0. Verified by CI test in real Chrome.
 - **Safe by construction.** `SafeUrl` rejects `javascript:`/`data:` at type
@@ -61,7 +62,7 @@ on top. No new framework. No rewrite. **Works with ANY existing Flutter Web app
   Card with image dimensions.
 - **SSR + SSG from one model.** The same `DocumentNode` tree streams from a
   shelf/Dart Frog server or compiles to a static `dist/` for any hosting.
-- **Proven.** 486 unit/widget tests, 26 Playwright e2e tests in real Chrome
+- **Proven.** 500+ unit/widget tests, 26 Playwright e2e tests in real Chrome
   (including genuine Flutter engine hydration), server-level SSR invariants,
   and a CI-ready SEO audit.
 

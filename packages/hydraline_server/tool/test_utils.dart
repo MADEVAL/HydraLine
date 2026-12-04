@@ -37,9 +37,10 @@ Future<Response> httpGet(
   Handler handler,
   String path, {
   Map<String, String>? headers,
+  String method = 'GET',
 }) async {
   final uri = Uri.parse('http://localhost$path');
-  final request = Request('GET', uri, headers: headers);
+  final request = Request(method, uri, headers: headers);
   final response = await handler(request);
   return response;
 }

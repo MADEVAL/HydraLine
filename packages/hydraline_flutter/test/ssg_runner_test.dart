@@ -1,16 +1,7 @@
 import 'dart:io';
 
-import 'package:hydraline_flutter/hydraline_flutter.dart';
+import 'package:hydraline_flutter/build.dart';
 import 'package:test/test.dart';
-
-class _TestAdapter implements RouteAdapter {
-  _TestAdapter(List<RouteInfo> routes) : _routes = routes;
-  final List<RouteInfo> _routes;
-  @override
-  List<RouteInfo> get routes => _routes;
-  @override
-  Future<void> navigateToForExtraction(RouteInfo route) async {}
-}
 
 void main() {
   group('SSG runner', () {
@@ -25,11 +16,9 @@ void main() {
     });
 
     test('writes HTML files for each route', () async {
-      final adapter = _TestAdapter([const RouteInfo(path: '/')]);
       const manifestYaml = 'routes:\n  - path: /\n    mode: document\n';
       final runner = SsgRunner(
         routeManifest: RouteManifest.parseYaml(manifestYaml),
-        routeAdapter: adapter,
         islandFactories: {},
       );
       await runner.run(outputDir: tmpDir.path);
@@ -40,11 +29,9 @@ void main() {
     });
 
     test('generates sitemap.xml and robots.txt in output', () async {
-      final adapter = _TestAdapter([const RouteInfo(path: '/')]);
       const manifestYaml = 'routes:\n  - path: /\n    mode: document\n';
       final runner = SsgRunner(
         routeManifest: RouteManifest.parseYaml(manifestYaml),
-        routeAdapter: adapter,
         islandFactories: {},
       );
       await runner.run(outputDir: tmpDir.path);
@@ -55,11 +42,9 @@ void main() {
     });
 
     test('renders body content from a registered pure-Dart builder', () async {
-      final adapter = _TestAdapter([const RouteInfo(path: '/')]);
       const manifestYaml = 'routes:\n  - path: /\n    mode: document\n';
       final runner = SsgRunner(
         routeManifest: RouteManifest.parseYaml(manifestYaml),
-        routeAdapter: adapter,
         islandFactories: {},
         builders: {
           '/': (path) => DocumentRootNode(
@@ -77,7 +62,6 @@ void main() {
     });
 
     test('builder receives each expanded dynamic path', () async {
-      final adapter = _TestAdapter([]);
       final manifest = RouteManifest.builder()
           .route(
             const RouteEntry(
@@ -92,7 +76,6 @@ void main() {
       final seen = <String>[];
       final runner = SsgRunner(
         routeManifest: manifest,
-        routeAdapter: adapter,
         islandFactories: {},
         builders: {
           '/blog/:slug': (path) {
@@ -108,7 +91,9 @@ void main() {
       final result = await runner.run(outputDir: tmpDir.path);
       expect(result.pagesWritten, 2);
       expect(seen, ['/blog/a', '/blog/b']);
-      final pageA = await File('${tmpDir.path}/blog/a.html').readAsString();
+      final pageA = await File(
+        '${tmpDir.path}/blog/a/index.html',
+      ).readAsString();
       expect(pageA, contains('page /blog/a'));
     });
   });
@@ -185,7 +170,6 @@ routes:
 ''';
       final runner = SsgRunner(
         routeManifest: RouteManifest.parseYaml(manifestYaml),
-        routeAdapter: _TestAdapter([]),
         islandFactories: {},
       );
       await runner.run(outputDir: tmpDir.path);
@@ -305,7 +289,6 @@ routes:
     test(
       'copies Flutter web assets when island factories are present',
       () async {
-        final adapter = _TestAdapter([const RouteInfo(path: '/')]);
         final manifest = RouteManifest.builder()
             .route(
               const RouteEntry(
@@ -317,7 +300,6 @@ routes:
             .build();
         final runner = SsgRunner(
           routeManifest: manifest,
-          routeAdapter: adapter,
           islandFactories: {'my-island': IslandType.flutter},
         );
         final result = await runner.run(outputDir: tmpDir.path);
@@ -336,11 +318,9 @@ routes:
 
     test('does not copy Flutter assets and marks assetsCopied false '
         'when no islands are present', () async {
-      final adapter = _TestAdapter([const RouteInfo(path: '/about')]);
       const manifestYaml = 'routes:\n  - path: /about\n    mode: document\n';
       final runner = SsgRunner(
         routeManifest: RouteManifest.parseYaml(manifestYaml),
-        routeAdapter: adapter,
         islandFactories: {},
       );
       final result = await runner.run(outputDir: tmpDir.path);
@@ -356,7 +336,6 @@ routes:
     });
 
     test('writes runtime assets even when no web/ dir exists', () async {
-      final adapter = _TestAdapter([const RouteInfo(path: '/')]);
       final webDir = Directory('web');
       final renamed = Directory('web_tmp');
       if (await webDir.exists()) {
@@ -373,7 +352,6 @@ routes:
           );
         final runner = SsgRunner(
           routeManifest: manifest.build(),
-          routeAdapter: adapter,
           islandFactories: {'my-island': IslandType.flutter},
         );
         await runner.run(outputDir: tmpDir.path);
@@ -413,7 +391,6 @@ routes:
             .build();
         final runner = SsgRunner(
           routeManifest: manifest,
-          routeAdapter: _TestAdapter([]),
           islandFactories: {'my-island': IslandType.flutter},
         );
         await runner.run(outputDir: tmpDir.path);
@@ -438,6 +415,126 @@ routes:
     });
   });
 
+  group('SSG runner URL and sitemap semantics', () {
+    late Directory tmpDir;
+
+    setUp(() {
+      tmpDir = Directory.systemTemp.createTempSync('hydraline_ssg_');
+    });
+
+    tearDown(() {
+      tmpDir.deleteSync(recursive: true);
+    });
+
+    test('writes clean-URL directory indexes', () async {
+      const manifest = '''
+base_url: https://demo.example
+routes:
+  - path: /about
+    mode: document
+''';
+      final runner = SsgRunner(
+        routeManifest: RouteManifest.parseYaml(manifest),
+        islandFactories: {},
+      );
+      await runner.run(outputDir: tmpDir.path);
+      expect(await File('${tmpDir.path}/about/index.html').exists(), isTrue);
+      expect(await File('${tmpDir.path}/about.html').exists(), isFalse);
+    });
+
+    test('honours noindex and includeInSitemap', () async {
+      const manifest = '''
+base_url: https://demo.example
+routes:
+  - path: /
+    mode: document
+  - path: /hidden
+    mode: document
+    noindex: true
+  - path: /excluded
+    mode: document
+    sitemap: false
+  - path: /included
+    mode: app
+    noindex: false
+    sitemap: true
+''';
+      final runner = SsgRunner(
+        routeManifest: RouteManifest.parseYaml(manifest),
+        islandFactories: {},
+      );
+      await runner.run(outputDir: tmpDir.path);
+      final xml = await File('${tmpDir.path}/sitemap.xml').readAsString();
+      expect(xml, contains('<loc>https://demo.example/</loc>'));
+      expect(xml, isNot(contains('/hidden')));
+      expect(xml, isNot(contains('/excluded')));
+      expect(xml, contains('<loc>https://demo.example/included</loc>'));
+    });
+
+    test('robots.txt points at the generated sitemap', () async {
+      const manifest = '''
+base_url: https://demo.example
+routes:
+  - path: /
+    mode: document
+''';
+      final runner = SsgRunner(
+        routeManifest: RouteManifest.parseYaml(manifest),
+        islandFactories: {},
+      );
+      await runner.run(outputDir: tmpDir.path);
+      final robots = await File('${tmpDir.path}/robots.txt').readAsString();
+      expect(robots, contains('Sitemap: https://demo.example/sitemap.xml'));
+    });
+
+    test(
+      'rejects a traversal path instead of writing outside output',
+      () async {
+        final manifest = RouteManifest.builder()
+            .route(
+              const RouteEntry(
+                path: '/blog/:slug',
+                mode: RouteMode.document,
+                dynamicSegments: {
+                  'slug': ['..'],
+                },
+              ),
+            )
+            .build();
+        final runner = SsgRunner(routeManifest: manifest, islandFactories: {});
+        await expectLater(
+          runner.run(outputDir: tmpDir.path),
+          throwsFormatException,
+        );
+      },
+    );
+
+    test(
+      'registers the service worker when Flutter islands are present',
+      () async {
+        final manifest = RouteManifest.builder()
+            .route(
+              const RouteEntry(
+                path: '/',
+                mode: RouteMode.hybrid,
+                contentSource: WidgetContent(),
+              ),
+            )
+            .build();
+        final runner = SsgRunner(
+          routeManifest: manifest,
+          islandFactories: {'calc': IslandType.flutter},
+        );
+        await runner.run(outputDir: tmpDir.path);
+        final html = await File('${tmpDir.path}/index.html').readAsString();
+        expect(
+          html,
+          contains("navigator.serviceWorker.register('/service-worker.js')"),
+        );
+      },
+    );
+  });
+
   group('SSG runner dynamic segments integration', () {
     late Directory tmpDir;
 
@@ -452,10 +549,6 @@ routes:
     test(
       'expands dynamic routes and generates HTML for each segment value',
       () async {
-        final adapter = _TestAdapter([
-          const RouteInfo(path: '/blog/post-1'),
-          const RouteInfo(path: '/blog/post-2'),
-        ]);
         final manifest = RouteManifest.builder()
             .route(
               const RouteEntry(
@@ -467,15 +560,11 @@ routes:
               ),
             )
             .build();
-        final runner = SsgRunner(
-          routeManifest: manifest,
-          routeAdapter: adapter,
-          islandFactories: {},
-        );
+        final runner = SsgRunner(routeManifest: manifest, islandFactories: {});
         final result = await runner.run(outputDir: tmpDir.path);
         expect(result.pagesWritten, 2);
-        final post1 = File('${tmpDir.path}/blog/post-1.html');
-        final post2 = File('${tmpDir.path}/blog/post-2.html');
+        final post1 = File('${tmpDir.path}/blog/post-1/index.html');
+        final post2 = File('${tmpDir.path}/blog/post-2/index.html');
         expect(await post1.exists(), isTrue);
         expect(await post2.exists(), isTrue);
         final post1Content = await post1.readAsString();
@@ -488,7 +577,6 @@ routes:
     test(
       'skips route pattern path when dynamic segments are expanded',
       () async {
-        final adapter = _TestAdapter([const RouteInfo(path: '/blog/post-1')]);
         final manifest = RouteManifest.builder()
             .route(
               const RouteEntry(
@@ -500,14 +588,10 @@ routes:
               ),
             )
             .build();
-        final runner = SsgRunner(
-          routeManifest: manifest,
-          routeAdapter: adapter,
-          islandFactories: {},
-        );
+        final runner = SsgRunner(routeManifest: manifest, islandFactories: {});
         await runner.run(outputDir: tmpDir.path);
         expect(
-          await File('${tmpDir.path}/blog/-slug.html').exists(),
+          await File('${tmpDir.path}/blog/-slug/index.html').exists(),
           isFalse,
           reason: 'the pattern path should not be written',
         );

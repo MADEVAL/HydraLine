@@ -28,18 +28,18 @@ Islands hydrate on scroll, click, idle - engine loads only when triggered.
 Your Flutter Web app already works. You just need it to be **visible in Google**.
 This package adds that without touching `main()` or `MaterialApp`.
 
-- **Seo.* widgets — dual nature.** `Seo.heading`, `Seo.text`, `Seo.image`,
+- **Seo.* widgets - dual nature.** `Seo.heading`, `Seo.text`, `Seo.image`,
   `Seo.link`, `Seo.section` (emits `<main>`/`<nav>`/`<article>`), `Seo.list`
-  (emits `<ol>`/`<ul>` + `<li>`) — each renders visually AND registers the
+  (emits `<ol>`/`<ul>` + `<li>`) - each renders visually AND registers the
   corresponding semantic `DocumentNode`. One widget tree, real HTML output.
-- **Islands — interactive Flutter, zero overhead.** `Island` zones with
+- **Islands - interactive Flutter, zero overhead.** `Island` zones with
   hydration directives (`onVisible`, `onIdle`, `onInteraction`, `onMedia`,
   `manual`). Props cross as JSON in `data-state`. One engine hosts N islands in
-  N views. Pages without islands **never load** the Flutter engine — proven by
-  CI in real Chrome.
+  N views. Pages without islands **never load** the Flutter engine - verified
+  by the real-Chrome e2e suite.
 - **Zero layout shift.** Islands reserve pixel dimensions via Declarative
-  Shadow DOM. CLS < 0.01 — proven by CI.
-- **SSG runner.** `dart run hydraline_flutter:build` — routes to static HTML +
+  Shadow DOM. CLS < 0.01 - verified by the real-engine e2e suite.
+- **SSG runner.** `dart run hydraline_flutter:build` - routes to static HTML +
   sitemap + robots + runtime JS in one command. Pure-Dart build surface for
   your own `bin/build.dart`.
 - **Proven in real Chrome.** 26 Playwright e2e tests for the runtime JS, 5
@@ -125,13 +125,13 @@ class ProductPage extends StatelessWidget {
 # Generate static HTML (SSG):
 dart run hydraline_flutter:build hydraline.routes.yaml dist
 
-# Full pages: call runSsgCli from your bin/build.dart with builders -
-# see ../../example/bin/build.dart.
+# Full pages: import package:hydraline_flutter/build.dart and call runSsgCli
+# from your bin/build.dart with builders - see ../../example/bin/build.dart.
 ```
 
 ## Proven
 
-- **140 widget/unit tests** - widget extraction, SSG runner, island host, route adapter, zero-overhead
+- **Flutter test suite** - widget extraction, SSG runner, island host, route adapter, zero-overhead
 - **26 Playwright e2e tests** in real Chrome: all hydration directives, vanilla islands (accordion/tabs/carousel/theme/lazy/copy), failure paths, re-wire guard, dehydrate
 - **5 real-engine e2e tests** (`melos run e2e:engine`): `flutter build web` + SSG overlay → Chrome verifies genuine CanvasKit boot, `IslandHost` mounting, calculator interaction via semantics tree, service worker caching, CLS < 0.01
 - **Multi-view runtime**: one engine, N islands, N `FlutterView`s - each receives `{ islandId, state }` as `initialData`

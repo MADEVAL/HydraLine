@@ -96,8 +96,10 @@ void main() {
       expect(jsDispatcher, contains('_hydralineApp'));
     });
 
-    test('is configurable via HYDRALINE_CONFIG', () {
+    test('is configurable via HYDRALINE_CONFIG or the config node', () {
       expect(jsDispatcher, contains('HYDRALINE_CONFIG'));
+      expect(jsDispatcher, contains('hydraline-config'));
+      expect(jsDispatcher, contains('data-engine-script'));
       expect(jsDispatcher, contains('engineScript'));
     });
 

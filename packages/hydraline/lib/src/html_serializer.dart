@@ -217,6 +217,13 @@ class _HtmlSerializer implements HtmlSerializer {
         out.write('>');
       case final IslandPlaceholderNode n:
         _writeFlutterIsland(n, out);
+      case final IslandSegmentNode n:
+        out
+          ..write('<hydraline-island-segment id="')
+          ..write(escapeHtmlAttribute(n.id))
+          ..write('">');
+        _writeAll(n.children, out);
+        out.write('</hydraline-island-segment>');
       case final HtmxIslandNode n:
         _writeHtmxIsland(n, out);
       case final VanillaIslandNode n:
@@ -335,7 +342,40 @@ class _HtmlSerializer implements HtmlSerializer {
     out
       ..write(' data-state="')
       ..write(IslandStateCodec.encode(n.state))
-      ..write('" role="region" aria-busy="true">')
+      ..write('" role="region" aria-busy="true">');
+
+    // `skeletonOnly` intentionally drops the semantic fallback: only the
+    // sized placeholder is emitted. `ssr` keeps the server-rendered content.
+    final fallback = n.renderMode == IslandRenderMode.skeletonOnly
+        ? const <DocumentNode>[]
+        : n.fallback;
+
+    if (n.styleMode == IslandStyleMode.scoped) {
+      // Light-DOM variant: one shared stylesheet instead of a shadow root per
+      // island. The dispatcher hides the fallback once hydration completes.
+      out
+        ..write('<style>hydraline-island[data-style-mode="scoped"]')
+        ..write('>.hydraline-fallback{contain:layout style paint}')
+        ..write('hydraline-island[data-style-mode="scoped"]')
+        ..write(
+          '[data-hydration="hydrated"]>.hydraline-fallback{display:none}',
+        );
+      if (size != null) {
+        out
+          ..write('hydraline-island[data-style-mode="scoped"]')
+          ..write('>.hydraline-fallback{width:')
+          ..write(size.width)
+          ..write('px;height:')
+          ..write(size.height)
+          ..write('px}');
+      }
+      out.write('</style><div class="host hydraline-fallback">');
+      _writeAll(fallback, out);
+      out.write('</div></hydraline-island>');
+      return;
+    }
+
+    out
       ..write('<template shadowrootmode="open"><style>')
       ..write(':host{display:block;contain:layout style paint}');
     if (size != null) {
@@ -347,7 +387,7 @@ class _HtmlSerializer implements HtmlSerializer {
         ..write('px}');
     }
     out.write('</style><div class="host"><slot>');
-    _writeAll(n.fallback, out);
+    _writeAll(fallback, out);
     out.write('</slot></div></template></hydraline-island>');
   }
 

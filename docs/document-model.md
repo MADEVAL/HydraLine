@@ -279,7 +279,7 @@ const IslandPlaceholderNode({
 | `id` | Unique island identifier |
 | `directive` | When to hydrate (onIdle, onVisible, onLoad, etc.) |
 | `renderMode` | What goes into HTML: `ssr` (semantic fallback) or `skeletonOnly` |
-| `styleMode` | `shadow` (Shadow DOM, isolated) or `scoped` (CSS `@scope`, deduplicated) |
+| `styleMode` | `shadow` (Shadow DOM, isolated) or `scoped` (light DOM, attribute-scoped CSS) |
 | `size` | `IslandSize(width, height)` in px - prevents CLS |
 | `state` | Props passed to the island as `data-state` (JSON-safe types only) |
 | `mediaQuery` | CSS media query for `hydrateOnMedia` |
@@ -476,7 +476,8 @@ SafeUrl parse(String raw)       // Throws UnsafeUrlException if blocked
 ### CSP Helper
 
 ```dart
-// Recommended header value: script-src 'self' 'wasm-unsafe-eval'
+// Recommended: script-src 'self' 'wasm-unsafe-eval';
+// style-src 'self' 'unsafe-inline' (for DSD styles)
 Csp.recommendedHeaderValue(extraDirectives: [...])
 
 // Meta tag for same policy
@@ -484,7 +485,8 @@ Csp.metaTag(extraDirectives: [...])
 ```
 
 The default policy is compatible with CanvasKit (which requires
-`wasm-unsafe-eval`) while blocking `unsafe-inline`.
+`wasm-unsafe-eval`) and Declarative Shadow DOM styles, while still blocking
+inline scripts.
 
 ## Building the Tree Programmatically
 

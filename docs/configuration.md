@@ -143,7 +143,7 @@ programmatically as `IslandSpec` / `IslandManifest` for tooling.
 | `type` | `flutter`, `vanilla`, or `htmx` |
 | `directive` | Hydration trigger: `hydrateOnLoad`, `hydrateOnIdle`, `hydrateOnVisible`, `hydrateOnInteraction`, `hydrateOnMedia`, `hydrateManual` |
 | `renderMode` | `ssr` (semantic fallback) or `skeletonOnly` (placeholder only) |
-| `styleMode` | `shadow` (isolated) or `scoped` (shared styles) |
+| `styleMode` | `shadow` (isolated Shadow DOM) or `scoped` (light DOM with attribute-scoped CSS) |
 | `size` | `{width, height}` in px for anti-CLS reservation |
 | `state` | `Map<String, Object?>` - props passed to the island (JSON-safe types only) |
 | `mediaQuery` | CSS media query for `hydrateOnMedia` (serialized as `data-media`) |
@@ -279,12 +279,13 @@ compressed footprint stays small:
 Recommended header value (built into `Csp` helper):
 
 ```
-default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; base-uri 'self'
+default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'
 ```
 
-This allows CanvasKit's WASM (`wasm-unsafe-eval`) while blocking inline scripts
-(`unsafe-inline`). HTMX and vanilla JS are self-hosted as first-party assets,
-fully compatible with `script-src 'self'`.
+This allows CanvasKit's WASM (`wasm-unsafe-eval`) and inline DSD styles, while
+still blocking inline scripts (`script-src` has no `unsafe-inline`). HTMX and
+vanilla JS are self-hosted first-party assets, compatible with
+`script-src 'self'`.
 
 In your server code:
 

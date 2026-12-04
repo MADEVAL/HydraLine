@@ -1,3 +1,11 @@
+## 0.0.13
+
+- `HydraApp` inherits the enclosing collector, `Seo.*` only deduplicates
+  explicit keys, L1 double-init guard, clean SSG URLs with sitemap flags and
+  path-traversal rejection, service-worker registration, binding cleanup,
+  scoped/skeletonOnly rendering and stable island factory futures. The SSG
+  runner/CLI moved out of the web-facing barrel to `build.dart`.
+
 ## 0.0.12
 
 - Further shortened pubspec description; added AGENTS.md hard rules.

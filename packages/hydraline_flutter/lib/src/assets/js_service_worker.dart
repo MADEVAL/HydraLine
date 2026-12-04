@@ -33,7 +33,11 @@ self.addEventListener('activate', function (event) {
     caches.keys().then(function (names) {
       return Promise.all(
         names.map(function (name) {
-          return name === CACHE_NAME ? null : caches.delete(name);
+          /* Only purge caches owned by Hydraline; other apps on the same
+           * origin may rely on their own caches. */
+          return name.indexOf('hydraline-') === 0 && name !== CACHE_NAME
+            ? caches.delete(name)
+            : null;
         })
       );
     }).then(function () {
@@ -47,7 +51,7 @@ self.addEventListener('fetch', function (event) {
   var isEngineAsset = ENGINE_ASSETS.some(function (asset) {
     return url.indexOf(asset) > -1;
   });
-  if (!isEngineAsset) {
+  if (!isEngineAsset || event.request.method !== 'GET') {
     return;
   }
   event.respondWith(
@@ -55,13 +59,18 @@ self.addEventListener('fetch', function (event) {
       return cache.match(event.request).then(function (cached) {
         var network = fetch(event.request)
           .then(function (response) {
-            if (response.ok) {
-              cache.put(event.request, response.clone());
+            /* Only complete 200 responses are cacheable; a 206 partial
+             * response would poison later full reads. */
+            if (response.status === 200) {
+              var stored = cache.put(event.request, response.clone());
+              return stored.catch(function () {}).then(function () {
+                return response;
+              });
             }
             return response;
           })
           .catch(function () {
-            return cached;
+            return cached || Response.error();
           });
         return cached || network;
       });

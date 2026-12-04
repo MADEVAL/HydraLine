@@ -54,24 +54,61 @@ abstract final class IslandViewRegistry {
 /// the current view via [IslandViewRegistry] and mounts it through the
 /// matching factory from [factories]. Falls back to a full-viewport
 /// `Container` when the view has no island binding.
-class IslandHost extends StatelessWidget {
+class IslandHost extends StatefulWidget {
   const IslandHost({required this.factories, super.key});
 
   final Map<String, IslandFactory> factories;
 
   @override
-  Widget build(BuildContext context) {
+  State<IslandHost> createState() => _IslandHostState();
+}
+
+class _IslandHostState extends State<IslandHost> {
+  int? _viewId;
+  String? _bindingKey;
+  Future<Widget>? _future;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
     final viewId = View.of(context).viewId;
+    _viewId = viewId;
     final binding = IslandViewRegistry.lookup(viewId);
-    final factory = binding == null ? null : factories[binding.islandId];
-    if (binding == null || factory == null) {
-      return Container(width: double.infinity, height: double.infinity);
+    final key = binding == null ? null : '${binding.islandId}:${binding.state}';
+    if (key == _bindingKey) {
+      return;
     }
-    final Future<Widget> future;
+    _bindingKey = key;
+    _future = _createFuture(binding);
+  }
+
+  Future<Widget>? _createFuture(IslandViewBinding? binding) {
+    final factory = binding == null ? null : widget.factories[binding.islandId];
+    if (factory == null) {
+      return null;
+    }
     try {
-      future = factory(binding.state);
+      // Created once per binding, not once per rebuild.
+      return factory(binding!.state);
     } catch (_) {
-      return const SizedBox.expand();
+      return Future<Widget>.value(const SizedBox.expand());
+    }
+  }
+
+  @override
+  void dispose() {
+    final viewId = _viewId;
+    if (viewId != null) {
+      IslandViewRegistry.unregister(viewId);
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final future = _future;
+    if (future == null) {
+      return Container(width: double.infinity, height: double.infinity);
     }
     return FutureBuilder<Widget>(
       future: future,
@@ -103,6 +140,8 @@ class IslandMultiViewApp extends StatefulWidget {
 
 class _IslandMultiViewAppState extends State<IslandMultiViewApp>
     with WidgetsBindingObserver {
+  Set<int> _knownViews = const {};
+
   @override
   void initState() {
     super.initState();
@@ -124,6 +163,11 @@ class _IslandMultiViewAppState extends State<IslandMultiViewApp>
   @override
   Widget build(BuildContext context) {
     final views = WidgetsBinding.instance.platformDispatcher.views;
+    final currentIds = {for (final view in views) view.viewId};
+    for (final removed in _knownViews.difference(currentIds)) {
+      IslandViewRegistry.unregister(removed);
+    }
+    _knownViews = currentIds;
     for (final view in views) {
       registerViewBindingFromPlatform(view.viewId);
     }

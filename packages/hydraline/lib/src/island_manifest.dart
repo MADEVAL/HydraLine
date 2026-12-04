@@ -23,7 +23,7 @@ abstract final class IslandStateCodec {
   /// `jsonEncode` + HTML-attribute escape. Throws [ArgumentError] on a
   /// non-JSON-safe value (e.g. `DateTime`, `Uri`, functions, etc).
   static String encode(IslandState state) {
-    _validate(state, 'state');
+    _validate(state, 'state', <Object>{});
     return escapeHtmlAttribute(jsonEncode(state));
   }
 
@@ -40,7 +40,7 @@ abstract final class IslandStateCodec {
   static int byteSize(IslandState state) =>
       utf8.encode(jsonEncode(state)).length;
 
-  static void _validate(Object? value, String path) {
+  static void _validate(Object? value, String path, Set<Object> seen) {
     switch (value) {
       case null:
       case bool():
@@ -49,20 +49,31 @@ abstract final class IslandStateCodec {
       case String():
         return;
       case List():
-        for (final (i, item) in value.indexed) {
-          _validate(item, '$path[$i]');
-        }
       case Map():
-        for (final entry in value.entries) {
-          if (entry.key is! String) {
-            throw ArgumentError.value(
-              entry.key,
-              path,
-              'island state map keys must be String',
-            );
-          }
-          _validate(entry.value, '$path.${entry.key}');
+        if (!seen.add(value)) {
+          throw ArgumentError.value(
+            value,
+            path,
+            'island state must not contain cycles',
+          );
         }
+        if (value is List) {
+          for (final (i, item) in value.indexed) {
+            _validate(item, '$path[$i]', seen);
+          }
+        } else {
+          for (final entry in (value as Map).entries) {
+            if (entry.key is! String) {
+              throw ArgumentError.value(
+                entry.key,
+                path,
+                'island state map keys must be String',
+              );
+            }
+            _validate(entry.value, '$path.${entry.key}', seen);
+          }
+        }
+        seen.remove(value);
       default:
         throw ArgumentError.value(
           value,

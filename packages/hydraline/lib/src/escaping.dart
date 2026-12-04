@@ -6,6 +6,7 @@ library;
 
 final RegExp _textSpecials = RegExp('[&<>]');
 final RegExp _attributeSpecials = RegExp('[&<>"\']');
+final RegExp _headerBreak = RegExp('[\r\n\u0000]');
 
 /// Escapes text content: `&`, `<`, `>` become entities.
 ///
@@ -59,7 +60,12 @@ String escapeHtmlAttribute(String input) {
 /// A URL that has passed scheme sanitisation. There is **no** public
 /// constructor: instances come only from [SafeUrl.parse]/[SafeUrl.tryParse],
 /// so a node can never be built with an unchecked URL.
-abstract interface class SafeUrl {
+///
+/// The class is `sealed`, so code outside this library cannot add an
+/// implementation that bypasses the allowlist.
+sealed class SafeUrl {
+  const SafeUrl();
+
   /// The sanitised string value.
   String get value;
 
@@ -96,7 +102,7 @@ const Set<String> _allowedSchemes = {'http', 'https', 'mailto', 'tel'};
 final RegExp _controlChars = RegExp('[\u0000-\u001F\u007F]');
 final RegExp _schemePattern = RegExp(r'^([a-zA-Z][a-zA-Z0-9+.\-]*):');
 
-final class _SafeUrl implements SafeUrl {
+final class _SafeUrl extends SafeUrl {
   const _SafeUrl(this.value);
 
   @override
@@ -130,14 +136,30 @@ abstract final class Csp {
   static const List<String> _directives = [
     "default-src 'self'",
     "script-src 'self' 'wasm-unsafe-eval'",
+    // Declarative Shadow DOM ships its styles inline inside <template>.
+    "style-src 'self' 'unsafe-inline'",
     "object-src 'none'",
     "base-uri 'self'",
   ];
 
   /// Value for the `Content-Security-Policy` header.
+  ///
+  /// Throws [ArgumentError] when an extra directive contains CR, LF or NUL:
+  /// such a value would inject additional header lines downstream.
   static String recommendedHeaderValue({
     List<String> extraDirectives = const [],
-  }) => [..._directives, ...extraDirectives].join('; ');
+  }) {
+    for (final directive in extraDirectives) {
+      if (directive.contains(_headerBreak)) {
+        throw ArgumentError.value(
+          directive,
+          'extraDirectives',
+          'must not contain line breaks or NUL',
+        );
+      }
+    }
+    return [..._directives, ...extraDirectives].join('; ');
+  }
 
   /// `<meta http-equiv="Content-Security-Policy" content="...">`.
   static String metaTag({List<String> extraDirectives = const []}) {

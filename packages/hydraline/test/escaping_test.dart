@@ -124,10 +124,11 @@ void main() {
   });
 
   group('Csp', () {
-    test('recommends self + wasm-unsafe-eval and forbids unsafe-inline', () {
+    test('recommends self + wasm-unsafe-eval and inline styles only', () {
       final value = Csp.recommendedHeaderValue();
       expect(value, contains("script-src 'self' 'wasm-unsafe-eval'"));
-      expect(value, isNot(contains('unsafe-inline')));
+      expect(value, isNot(contains("script-src 'self' 'unsafe-inline'")));
+      expect(value, contains("style-src 'self' 'unsafe-inline'"));
     });
 
     test('metaTag wraps an escaped policy', () {

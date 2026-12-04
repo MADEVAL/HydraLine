@@ -188,8 +188,9 @@ The client-side runtime consists of:
    Turns the `initialData` of each view into an `IslandViewRegistry`
    binding and mounts the matching island widget factory. One engine
    instance, N views.
-4. **Service Worker**: caches `main.dart.js` and `canvaskit.wasm` with a
-   cache-first strategy. Warm visits: ~1s TTI.
+4. **Service Worker**: caches `main.dart.js` and `canvaskit.*` with a
+   stale-while-revalidate strategy. Warm visits: ~1s TTI, with a background
+   refresh for the next visit.
 
 Island lifecycle states:
 
@@ -276,8 +277,9 @@ A single global script (`hydraline-dispatcher.js`, pretty and branded) that:
 - Manages `data-hydration` lifecycle states, timeouts and the
   `hydraline:island-error` event
 - Exposes `window.hydraline` (`hydrate(id)`, `hydrateAll()`,
-  `dehydrate(id)`, `views`) and reads `window.HYDRALINE_CONFIG`
-  (`engineScript`, `timeoutMs`, `rootMargin`, `debug`)
+  `dehydrate(id)`, `views`) and reads config from `window.HYDRALINE_CONFIG`
+  or the `#hydraline-config` data node (`engineScript`, `timeoutMs`,
+  `rootMargin`, `debug`)
 
 The engine contract is either of:
 
@@ -307,9 +309,10 @@ matching island widget - one engine instance, N views (see
 
 ### Service Worker
 
-Caches the engine binary and WASM module with a cache-first strategy. On warm
-visits, TTI drops to ~1 second because the heavy engine assets are served
-from the local cache instead of the network.
+Caches the engine binary and WASM module with a stale-while-revalidate
+strategy. On warm visits, TTI drops to ~1 second because the heavy engine
+assets are served from the local cache while a background fetch refreshes
+them for the next visit.
 
 ## Zero Overhead Guarantee
 

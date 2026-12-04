@@ -284,13 +284,18 @@ HydralineConfig(
 
 When a cache is configured the middleware:
 
-- stores rendered HTML keyed by the canonical path plus query string and
-  serves subsequent requests from it;
-- adds a deterministic 64-bit `ETag` and answers `If-None-Match`
+- stores rendered HTML keyed by the canonical path + query string **and a
+  fingerprint of every request header the builder can read** (Cookie,
+  Authorization, Accept-Language, ...), so personalised pages never leak
+  across users;
+- coalesces concurrent misses for the same key (single-flight);
+- adds a deterministic 64-bit weak `ETag` (`W/"..."`, safe behind a gzip
+  proxy) and answers `If-None-Match`
   revalidation (including ETag lists, weak validators and `*`) with
-  `304 Not Modified`;
-- emits `Vary: Accept-Encoding`, and `Cache-Control: public, max-age=<ttl>`
-  when `cacheTtl` is set.
+  `304 Not Modified` and no `content-length`;
+- emits `Vary` listing those headers plus `Accept-Encoding`, and
+  `Cache-Control: private, max-age=<ttl>` when `cacheTtl` is set. Set
+  `publicCache: true` only when the builder is user-independent.
 
 Request paths are canonicalised before route matching and cache lookup:
 `/page/`, `//page` and `/page` are the same route and the same cache entry.
@@ -302,6 +307,7 @@ etc.):
 |---|---|
 | `get(String key)` | Returns the cached HTML or null |
 | `set(String key, String html, {Duration? ttl})` | Stores with optional TTL |
+| `hydralineCacheKey(Request)` | Returns the default cache key for a request (path + query + header fingerprint) |
 | `invalidate(String key)` | Removes a cached entry |
 
 `HydralineCache.inMemory({int maxSize = 500})` evicts the oldest entry past

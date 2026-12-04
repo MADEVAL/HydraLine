@@ -60,6 +60,28 @@ void main() {
       expect(ssgMode, isFalse);
     });
 
+    testWidgets('HydraApp inherits the SsgSandbox collector (quickstart)', (
+      tester,
+    ) async {
+      final collector = SsgCollector('/');
+      await tester.pumpWidget(
+        SsgSandbox(
+          collector: collector,
+          child: HydraApp(
+            child: Column(
+              children: [
+                Seo.heading('Welcome', level: 1),
+                Seo.text('Body copy'),
+              ],
+            ),
+          ),
+        ),
+      );
+      final root = collector.seal() as DocumentRootNode;
+      expect(root.body, hasLength(2));
+      expect((root.body.first as HeadingNode).level, 1);
+    });
+
     testWidgets('updateShouldNotify returns true when collector changes', (
       tester,
     ) async {

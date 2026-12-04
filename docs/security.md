@@ -38,8 +38,9 @@ SafeUrl? tryParse(String raw)   // null when scheme is blocked
 SafeUrl parse(String raw)       // throws UnsafeUrlException when blocked
 ```
 
-It is physically impossible to construct an `AnchorNode` or `ImageNode` with an
-unchecked URL. The allowlist permits:
+`SafeUrl` is a `sealed` class with no public constructor, so code outside the
+library cannot add an implementation that bypasses the allowlist. Nodes can
+therefore only be built with a parsed URL. The allowlist permits:
 
 | Scheme | Purpose |
 |---|---|
@@ -69,32 +70,24 @@ UnsafeHtmlNode(
 )
 ```
 
-## Cloaking Prevention (Architectural)
+## Cloaking Prevention (Contract + Verification)
 
 Cloaking - serving different content to bots vs. users - is a search-engine
-violation. Hydraline prevents it architecturally, not by convention:
+violation. The builder receives the full shelf `Request`, so it *can* read
+`User-Agent`; that is a contract, not a sandbox. Compliant builders must not
+branch on it. Hydraline verifies the result instead of restricting the input:
 
 ```
-Content layer (UA-BLIND)           Transport layer (may read UA)
-──────────────────────────         ─────────────────────────────
-builder(req, data)                 Bot  → buffered (single chunk)
-  → DocumentNode                   User → chunked streaming
-  → identical HTML bytes           → SAME bytes, different encoding
-```
-
-The `DocumentBuilder` function signature does not include `User-Agent`:
-
-```dart
-typedef DocumentBuilder = FutureOr<DocumentNode> Function(
-  Request request,
-  Object? data,
-);
-//               ^ no User-Agent parameter
+Builder contract (do not read UA)   Transport layer (may read UA)
+─────────────────────────────────   ─────────────────────────────
+builder(req, data)                  Bot  → buffered (single chunk)
+  → DocumentNode                    User → chunked streaming
+  → identical HTML bytes            → SAME bytes, different encoding
 ```
 
 The transport layer inspects `User-Agent` only to decide between buffered and
-chunked delivery. The body bytes are **byte-identical** in both cases. This
-invariant is verified by the audit CLI:
+chunked delivery. The body bytes are **byte-identical** for a compliant
+builder. This invariant is verified by the audit CLI:
 
 ```bash
 dart run hydraline:audit --server-integration https://example.com
@@ -109,14 +102,17 @@ The recommended CSP header blocks inline scripts while allowing CanvasKit:
 ```
 default-src 'self';
 script-src 'self' 'wasm-unsafe-eval';
+style-src 'self' 'unsafe-inline';
 object-src 'none';
 base-uri 'self'
 ```
 
 Key points:
 - **`'wasm-unsafe-eval'`** is required by CanvasKit (Flutter Web's WASM renderer)
-- **No `'unsafe-inline'`** - prevents XSS from executing `<script>` tags even
-  if they somehow appear in the output
+- **No `script-src 'unsafe-inline'`** - prevents XSS from executing inline
+  `<script>` tags. The island config is a data attribute, not an inline script
+- **`style-src 'unsafe-inline'`** is needed for Declarative Shadow DOM
+  `<style>` blocks shipped inside `<template>`; it does not allow scripts
 - **HTMX and vanilla JS are first-party** - served from your domain, compatible
   with `script-src 'self'`. No external CDN dependencies
 - **`object-src 'none'`** blocks legacy plugin vectors
@@ -177,13 +173,17 @@ advisory and a regression test for the specific vector.
 ## HTML Sanitizer
 
 The `UnsafeHtmlNode` escape hatch carries a warning from the `SeoValidator` when
-used without a sanitizer. Hydraline provides `sanitizeHtml()` - a baseline
-defence that strips `<script>` elements and inline `on*` event-handler
-attributes:
+used without a sanitizer. `sanitizeHtml()` is a **baseline** filter (script /
+iframe / object / embed removal, event-handler stripping, unsafe URL schemes)
+and is not a full HTML sanitizer. Do not pass arbitrary attacker-controlled
+markup through it; use a dedicated sanitizer package for that case.
 
 ```dart
-// Raw HTML from an untrusted source: sanitize it.
-final node = UnsafeHtmlNode(userHtml, sanitizer: sanitizeHtml);
+// Raw HTML from an untrusted source: use a dedicated sanitizer.
+final node = UnsafeHtmlNode(
+  userHtml,
+  sanitizer: myPolicySanitizer.clean,
+);
 
 // Static, trusted HTML: document the intent with .trusted().
 const node = UnsafeHtmlNode.trusted('<base href="/">');

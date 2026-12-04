@@ -15,6 +15,21 @@ void main() {
     });
   });
 
+  group('buildDocument', () {
+    test('carries SeoMeta.lang onto <html lang>', () {
+      final document = buildDocument(
+        const SeoMeta(title: 'T', lang: 'ru'),
+        body: const [
+          ParagraphNode(children: [TextNode('x')]),
+        ],
+      );
+      expect(
+        serializer.serialize(document),
+        startsWith('<!DOCTYPE html><html lang="ru">'),
+      );
+    });
+  });
+
   group('buildHead - core meta', () {
     test('minimal head: charset, title, viewport', () {
       expect(

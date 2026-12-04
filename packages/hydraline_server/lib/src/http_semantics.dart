@@ -7,6 +7,8 @@ import 'dart:convert';
 import 'package:hydraline/hydraline.dart' show DocumentNode, HtmlSerializer;
 import 'package:shelf/shelf.dart';
 
+final RegExp _lineBreak = RegExp('[\r\n\u0000]');
+
 /// Redirect marker thrown from a `DocumentBuilder` so the middleware can
 /// produce a redirect without the builder creating a shelf `Response` directly
 /// (keeping the builder pure from HTTP concerns).
@@ -22,9 +24,25 @@ class RedirectException implements Exception {
 
 /// HTTP / status helper.
 abstract final class Http {
-  /// Redirect with the given status (301/302/303/307/308). The caller's
-  /// status is preserved; unknown statuses fall back to a `Location` header.
+  /// Redirect with the given status (301/302/303/307/308).
+  ///
+  /// [location] must be a single line: CR, LF and NUL are rejected so a
+  /// crafted value cannot inject additional response headers. [status] must
+  /// be a redirect status; anything else throws [ArgumentError].
   static Response redirect(String location, {int status = 301}) {
+    if (location.isEmpty) {
+      throw ArgumentError.value(location, 'location', 'must not be empty');
+    }
+    if (location.contains(_lineBreak)) {
+      throw ArgumentError.value(
+        location,
+        'location',
+        'must not contain line breaks or NUL',
+      );
+    }
+    if (!_redirectStatuses.contains(status)) {
+      throw ArgumentError.value(status, 'status', 'must be a 3xx redirect');
+    }
     return switch (status) {
       301 => Response.movedPermanently(location),
       302 => Response.found(location),
@@ -33,16 +51,26 @@ abstract final class Http {
     };
   }
 
-  /// 404.
+  static const Set<int> _redirectStatuses = {301, 302, 303, 307, 308};
+
+  /// 404. Custom bodies get an explicit HTML content type (and `noindex`).
   static Response notFound({DocumentNode? body}) {
     if (body != null) {
-      return Response(404, body: utf8.encode(HtmlSerializer().serialize(body)));
+      return Response(
+        404,
+        body: utf8.encode(HtmlSerializer().serialize(body)),
+        headers: {
+          'content-type': 'text/html; charset=utf-8',
+          'x-robots-tag': 'noindex',
+        },
+      );
     }
-    return Response.notFound('');
+    return Response.notFound('', headers: {'x-robots-tag': 'noindex'});
   }
 
   /// 410 Gone.
-  static Response gone() => Response(410, body: '');
+  static Response gone() =>
+      Response(410, body: '', headers: {'x-robots-tag': 'noindex'});
 
   /// Attaches an `X-Robots-Tag` header to [base].
   static Response withRobots(

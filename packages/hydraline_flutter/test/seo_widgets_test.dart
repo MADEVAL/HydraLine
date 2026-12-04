@@ -92,6 +92,25 @@ void main() {
       expect(html, '<a href="/about">About me</a>');
     });
 
+    testWidgets('an explicit label supplies text for a non-Text child', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        sandbox(
+          Seo.link(
+            href: '/about',
+            label: 'About us',
+            child: const Icon(Icons.info),
+          ),
+        ),
+      );
+      final node = seal().body[0] as AnchorNode;
+      expect(
+        const HtmlSerializer().serializeFragment(node),
+        '<a href="/about">About us</a>',
+      );
+    });
+
     testWidgets('tap invokes the provided onTap callback', (tester) async {
       var tapped = false;
       await tester.pumpWidget(
@@ -166,6 +185,85 @@ void main() {
       expect(list.ordered, isTrue);
       expect(list.items, hasLength(2));
       expect(list.items[0].children[0], isA<ParagraphNode>());
+    });
+  });
+
+  group('Seo dedup', () {
+    testWidgets('identical text without an explicit key is kept twice', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        sandbox(
+          Column(children: [Seo.text('Read more'), Seo.text('Read more')]),
+        ),
+      );
+      expect(seal().body, hasLength(2));
+    });
+
+    testWidgets('an explicit key deduplicates', (tester) async {
+      await tester.pumpWidget(
+        sandbox(
+          Column(
+            children: [
+              Padding(
+                padding: EdgeInsets.zero,
+                child: Seo.text('Read more', key: const ValueKey('cta')),
+              ),
+              Padding(
+                padding: EdgeInsets.zero,
+                child: Seo.text('Read more', key: const ValueKey('cta')),
+              ),
+            ],
+          ),
+        ),
+      );
+      expect(seal().body, hasLength(1));
+    });
+
+    testWidgets('two main sections without a key are both kept', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        sandbox(
+          Column(
+            children: [
+              Seo.section(role: SectionRole.main, children: [Seo.text('a')]),
+              Seo.section(role: SectionRole.main, children: [Seo.text('b')]),
+            ],
+          ),
+        ),
+      );
+      expect(seal().body, hasLength(2));
+    });
+
+    testWidgets('two headings with the same text are both kept', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        sandbox(
+          Column(
+            children: [
+              Seo.heading('Title', level: 2),
+              Seo.heading('Title', level: 2),
+            ],
+          ),
+        ),
+      );
+      expect(seal().body, hasLength(2));
+    });
+
+    testWidgets('two links with the same href are both kept', (tester) async {
+      await tester.pumpWidget(
+        sandbox(
+          Column(
+            children: [
+              Seo.link(href: '/x', child: const Text('x')),
+              Seo.link(href: '/x', child: const Text('x')),
+            ],
+          ),
+        ),
+      );
+      expect(seal().body, hasLength(2));
     });
   });
 

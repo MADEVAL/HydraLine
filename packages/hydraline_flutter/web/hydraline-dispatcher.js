@@ -63,7 +63,12 @@
     rootMargin: '200px',
     debug: false
   };
-  var user = win.HYDRALINE_CONFIG || {};
+  var configEl = doc.getElementById('hydraline-config');
+  var dataConfig =
+    configEl && configEl.getAttribute('data-engine-script')
+      ? { engineScript: configEl.getAttribute('data-engine-script') }
+      : {};
+  var user = win.HYDRALINE_CONFIG || dataConfig;
   var config = {};
   for (var key in defaults) {
     config[key] = key in user ? user[key] : defaults[key];
@@ -188,10 +193,7 @@
   /* The Flutter view renders into a dedicated mount node inside the
    * island's shadow root, keeping the server-rendered fallback intact. */
   function mountElement(el) {
-    var root = el.shadowRoot;
-    if (!root) {
-      return el;
-    }
+    var root = el.shadowRoot || el;
     var mount = root.querySelector('.hydraline-mount');
     if (!mount) {
       mount = doc.createElement('div');
@@ -249,11 +251,19 @@
     loadEngine().then(
       function (app) {
         clearTimeout(timer);
-        if (el.getAttribute(STATE) === 'failed') {
+        if (el.getAttribute(STATE) !== 'hydrating') {
+          return; /* dehydrated or failed while the engine was loading */
+        }
+        if (!app) {
+          fail(el, 'engine exposed no multi-view app');
           return;
         }
         try {
           attachView(app, el);
+          if (islandViews[el.id] === undefined) {
+            fail(el, 'app.addView() is unavailable');
+            return;
+          }
           setState(el, 'hydrated');
         } catch (error) {
           fail(el, error);

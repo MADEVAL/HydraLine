@@ -26,6 +26,8 @@ void main() {
     test('UnsafeHtmlNode.trusted documents trusted intent', () {
       const node = UnsafeHtmlNode.trusted('<base href="/">');
       expect(node.sanitizer, isNull);
+      expect(node.trusted, isTrue);
+      expect(const UnsafeHtmlNode('<b>x</b>').trusted, isFalse);
       expect(node.sanitize(), '<base href="/">');
     });
   });

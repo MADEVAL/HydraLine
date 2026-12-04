@@ -251,11 +251,14 @@ void main() {
         'data-render-mode="skeletonOnly" data-style-mode="scoped" '
         'data-size="640,480" '
         'data-state="{&quot;price&quot;:100}" role="region" aria-busy="true">'
-        '<template shadowrootmode="open">'
-        '<style>:host{display:block;contain:layout style paint}'
-        '.host{width:640px;height:480px}</style>'
-        '<div class="host"><slot><p>loading</p></slot></div>'
-        '</template></hydraline-island>',
+        '<style>hydraline-island[data-style-mode="scoped"]'
+        '>.hydraline-fallback{contain:layout style paint}'
+        'hydraline-island[data-style-mode="scoped"]'
+        '[data-hydration="hydrated"]>.hydraline-fallback{display:none}'
+        'hydraline-island[data-style-mode="scoped"]'
+        '>.hydraline-fallback{width:640px;height:480px}</style>'
+        '<div class="host hydraline-fallback"></div>'
+        '</hydraline-island>',
       );
     });
 
